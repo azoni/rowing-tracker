@@ -606,7 +606,7 @@ exports.forwardActivity = functions.firestore
   .onCreate((snap) => {
     const data = snap.data();
     const type = data.type;
-    // row_completed is handled by the client-side log-activity Netlify function
+    // The site's row-saved function reports rows
     if (type === 'row_completed') return null;
     const titles = {
       group_created: `Group created: ${data.groupName || 'group'}`,

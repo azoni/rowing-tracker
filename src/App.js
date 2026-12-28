@@ -57,6 +57,7 @@ import AppNavigation from './components/AppNavigation';
 import { getMonthlySummary, getMonthEntries, getThrowdownProgress, getBestRowStreak } from './utils/rowingGoals';
 import { buildLeaderboardStats, getDerivedAchievements, getDerivedAchievementProgress, getMetricProfiles } from './utils/leaderboardStats';
 import { getRowMilestones } from './utils/rowMilestones';
+import { reportSavedRow } from './utils/reportSavedRow';
 import { getRowWindows } from './utils/rowWindows';
 import { buildActivityItem } from './utils/activityItems';
 import { formatDistance, formatExactMeters, plural } from './utils/distance';
@@ -950,15 +951,6 @@ function App() {
         createdAt: serverTimestamp(),
         ...data
       });
-      // Fire-and-forget to ecosystem feed
-      const title = type === 'row_completed'
-        ? `Rowed ${data.meters || '?'}m`
-        : (data.groupName || data.challengeName || type);
-      fetch('/.netlify/functions/log-activity', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type, title: title.slice(0, 120) }),
-      }).catch(() => {});
     } catch (error) {
       console.error('Error logging activity:', error);
     }
@@ -2234,36 +2226,7 @@ function App() {
         totalMeters: newTotalMeters,
       });
 
-      // Sync to BenchOnly if enabled (fire-and-forget)
-      if (userProfile?.syncToBenchOnly && currentUser?.email) {
-        fetch('https://benchpressonly.com/.netlify/functions/log-external-cardio', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            secret: 'rowcrew-benchonly-sync-2026',
-            email: currentUser.email,
-            meters: finalMeters,
-            time: timeSeconds || null,
-            calories: calories || null,
-            date: new Date().toISOString(),
-            source: 'rowcrew',
-          }),
-        }).catch(() => {});
-
-        // Log sync event to portfolio dashboard (triggers avatar walk to benchpress station)
-        fetch('https://azoni.netlify.app/.netlify/functions/log-agent-activity', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            type: 'cross_app_sync',
-            title: `Synced ${finalMeters.toLocaleString()}m to BenchOnly`,
-            source: 'rowcrew',
-            description: 'Row Crew → BenchOnly cardio sync',
-            metadata: { targetStation: 'benchpress' },
-            secret: 'moltbook-azoni-secret-123',
-          }),
-        }).catch(() => {});
-      }
+      reportSavedRow(currentUser, { rowId: entryId, record: milestones.newDistanceRecord, sync: userProfile.syncToBenchOnly });
 
       // Feed records use the same verified exact-distance setup as the board.
       if (milestones.newDistanceRecord) {

@@ -50,3 +50,4 @@
 - **Holiday themes**: Auto-activate by date in `getActiveHoliday()`. Dynamic holidays (Easter, Thanksgiving) computed per year.
 - **Monthly throwdowns** (participation goals) and **monthly challenges** (competitive top-3) are defined in `src/constants/monthly.js`. Home, the month recap and the admin panel all read them from there.
 - **Database rules**: `firebase emulators:exec --only firestore --project demo-rowcrew "node scripts/rules/check.cjs"` tests `firestore.rules` on this machine only. Deploy them with `firebase deploy --only firestore:rules`; Netlify doesn't.
+- **Other sites**: after a save the app calls `reportSavedRow`, and `netlify/functions/row-saved.js` tells azoni.ai's activity feed, the tool server and (if the member turned it on) Bench Only. Keys stay in Netlify's settings, never in `src/`. Test it with `node --test scripts/functions/row-saved.test.cjs`, which sends nothing.

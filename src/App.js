@@ -58,6 +58,7 @@ import { getMonthlySummary, getMonthEntries, getThrowdownProgress, getBestRowStr
 import { buildLeaderboardStats, getDerivedAchievements, getDerivedAchievementProgress, getMetricProfiles } from './utils/leaderboardStats';
 import { getRowMilestones } from './utils/rowMilestones';
 import { reportSavedRow } from './utils/reportSavedRow';
+import { getPhotoVerdict } from './utils/photoCheck';
 import { getRowWindows } from './utils/rowWindows';
 import { buildActivityItem } from './utils/activityItems';
 import { formatDistance, formatExactMeters, plural } from './utils/distance';
@@ -2051,72 +2052,9 @@ function App() {
       }
 
       const entryId = `${Date.now()}_${currentUser.uid}`;
-      let verification = { status: 'unverified' };
-      let imageHash = null;
-
-      // Use Claude result from image upload if available
-      if (imageData && imageData.claudeResult) {
-        const claudeResult = imageData.claudeResult;
-        imageHash = claudeResult.imageHash;
-        
-        // Check if user's meters match what Claude saw
-        if (claudeResult.extractedMeters) {
-          const difference = Math.abs(meters - claudeResult.extractedMeters);
-          const tolerance = claudeResult.extractedMeters * 0.10; // 10% tolerance
-          
-          if (difference <= tolerance && claudeResult.confidence >= 60) {
-            // Meters match and good confidence - verified!
-            verification = {
-              status: 'verified',
-              reason: 'AI verification passed',
-              confidence: claudeResult.confidence,
-              extractedMeters: claudeResult.extractedMeters,
-              displayType: claudeResult.displayType,
-            };
-          } else if (difference > tolerance) {
-            // Meters don't match - needs review
-            verification = {
-              status: 'pending_review',
-              reason: `Entered ${meters}m but AI detected ${claudeResult.extractedMeters}m`,
-              confidence: claudeResult.confidence,
-              extractedMeters: claudeResult.extractedMeters,
-              displayType: claudeResult.displayType,
-            };
-          } else {
-            // Low confidence - needs review
-            verification = {
-              status: 'pending_review',
-              reason: 'Low AI confidence - manual review required',
-              confidence: claudeResult.confidence,
-              extractedMeters: claudeResult.extractedMeters,
-              displayType: claudeResult.displayType,
-            };
-          }
-        } else if (!claudeResult.isRowingMachineDisplay) {
-          // Not a rowing machine display
-          verification = {
-            status: 'pending_review',
-            reason: 'Image does not appear to be a rowing machine display',
-            confidence: 0,
-          };
-        } else {
-          // Claude couldn't read meters
-          verification = {
-            status: 'pending_review',
-            reason: 'AI could not read meters from display',
-            confidence: claudeResult.confidence || 0,
-            displayType: claudeResult.displayType,
-          };
-        }
-      } else if (imageData) {
-        // Image provided but no Claude result (fallback/error case)
-        verification = {
-          status: 'pending_review',
-          reason: 'AI verification unavailable',
-          confidence: 0,
-        };
-      }
-      // If no image at all, stays as 'unverified'
+      // Without a photo there is nothing to check
+      const verification = imageData ? getPhotoVerdict(meters, imageData.claudeResult) : { status: 'unverified' };
+      const imageHash = imageData?.claudeResult?.imageHash || null;
 
       setProcessingStatus('Saving entry...');
       const entryRef = doc(db, 'entries', entryId);
@@ -3329,7 +3267,7 @@ function App() {
       {showAiFeedbackToast && (
         <div className="ai-feedback-toast">
           <span><Icon name="ui_robot" size={16} /></span>
-          <span>Thanks! Your correction helps our AI improve</span>
+          <span>Thanks! Your correction is saved</span>
         </div>
       )}
 

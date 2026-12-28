@@ -31,41 +31,46 @@
         min-height: 100vh;
       }
       
-      /* Loading state */
+      /* The first picture, until the crew's rows are here. src/components/LoadingScreen.js draws the same one. */
       .initial-loader {
         position: fixed;
         inset: 0;
+        z-index: 1;
         display: flex;
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        background: #0B2530;
-        color: #A9BFC4;
-        font-family: -apple-system, BlinkMacSystemFont, sans-serif;
-        gap: 1rem;
+        gap: 20px;
+        padding: 24px;
+        background: var(--bg-dark, #0B2530);
+        color: var(--text-primary, #F2F5F1);
+        text-align: center;
       }
-      
-      .initial-loader-spinner {
-        width: 40px;
-        height: 40px;
-        border: 3px solid #29535F;
-        border-top-color: #F2F5F1;
-        border-radius: 50%;
-        animation: spin 0.8s linear infinite;
+      .initial-loader p { max-width: 30ch; margin: 0; }
+      .initial-loader > svg.crew-mark { width: 64px; height: 64px; }
+      .initial-loader-lane {
+        width: 126px;
+        height: 4px;
+        background: radial-gradient(circle, currentColor 1.6px, transparent 2px) 0 0 / 14px 4px;
+        opacity: .5;
+        animation: lane .7s linear infinite;
       }
-      
-      @keyframes spin {
-        to { transform: rotate(360deg); }
-      }
+      @keyframes lane { to { background-position-x: -14px; } }
+      @media (prefers-reduced-motion: reduce) { .initial-loader-lane { animation: none; } }
     </style>
   </head>
   <body>
     <noscript>You need to enable JavaScript to run this app.</noscript>
     <div id="root">
-      <!-- Initial loader shown before React hydrates -->
-      <div class="initial-loader">
-        <div class="initial-loader-spinner"></div>
-        <span>Loading Row Crew...</span>
+      <div class="initial-loader" role="status" aria-label="Loading Row Crew">
+        <svg class="crew-mark" viewBox="0 0 32 32" fill="none" stroke="currentColor" aria-hidden="true">
+          <g id="oar" transform="rotate(-30 16 16)">
+            <path d="M16 30.5V11" stroke-width="1.7" stroke-linecap="round" />
+            <path d="M14.6 12.2V3.4c0-1.1.8-1.9 1.9-1.8l3.2.5c.9.1 1.5.9 1.4 1.8l-.7 7.5c-.1.8-.8 1.4-1.6 1.4h-2.6c-.9 0-1.6-.3-1.6-.6Z" fill="currentColor" stroke="none" />
+          </g>
+          <use href="#oar" transform="translate(32 0) scale(-1 1)" />
+        </svg>
+        <i class="initial-loader-lane"></i>
       </div>
     </div>
     

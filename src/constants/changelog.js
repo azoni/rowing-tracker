@@ -13,6 +13,7 @@ export const CHANGELOG = [
       'Your year in rowing counts approved rows only, and a new milestone stays on screen until you close it.',
       'The app no longer stores your e-mail address in the crew’s member list.',
       'Holidays are readable for everyone who uses the light colors.',
+      'If the crew’s rows can’t be loaded, the app says so instead of showing zero.',
     ],
   },
   {

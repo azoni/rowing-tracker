@@ -63,9 +63,11 @@ import { formatDistance, formatExactMeters, plural } from './utils/distance';
 import { getYearSummary } from './utils/yearSummary';
 import { CARD_COLOR } from './utils/shareCard';
 import { applyTheme } from './utils/applyTheme';
+import { followLists } from './utils/followLists';
 import { CREW_BLADES, registerCrew } from './utils/crewColor';
 import { getPortArrivals } from './utils/crewFeed';
 import EntryForm from './components/EntryForm';
+import LoadingScreen from './components/LoadingScreen';
 import HomeTab from './components/HomeTab';
 import FrontPage from './components/FrontPage';
 import ActivityFeed from './components/ActivityFeed';
@@ -135,6 +137,7 @@ function App() {
   const [showCrewMap, setShowCrewMap] = useState(false);
   const [validationError, setValidationError] = useState('');
   const [isLoading, setIsLoading] = useState(true);
+  const [isUnreachable, setIsUnreachable] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
   const [lastSessionMeters, setLastSessionMeters] = useState(0);
   const [lastSessionTotalMeters, setLastSessionTotalMeters] = useState(0);
@@ -412,56 +415,29 @@ function App() {
     return () => unsubscribe();
   }, []);
 
-  // Subscribe to real-time updates from Firebase
+  // Follow the crew's members and rows. If they haven't arrived after ten seconds, the loading screen says so.
   useEffect(() => {
-    setIsLoading(true);
-
-    // Timeout fallback - if data doesn't load in 10 seconds, stop loading spinner
-    const timeoutId = setTimeout(() => {
-      setIsLoading(false);
-      console.warn('Data loading timeout - Firebase may be unreachable');
-      showToast('Slow connection. Some data may not have loaded.', 'info', 6000);
-    }, 10000);
-
-    const unsubUsers = onSnapshot(
-      collection(db, 'users'),
-      (snapshot) => {
+    const timeoutId = setTimeout(() => setIsUnreachable(true), 10000);
+    const withId = item => ({ id: item.id, ...item.data() });
+    const stop = followLists(onSnapshot, {
+      users: { source: collection(db, 'users'), apply: docs => setUsers(Object.fromEntries(docs.map(item => [item.id, withId(item)]))) },
+      entries: { source: query(collection(db, 'entries'), orderBy('date', 'desc')), apply: docs => setEntries(docs.map(withId)) },
+    }, {
+      onReady: () => {
         clearTimeout(timeoutId);
-        const usersData = {};
-        snapshot.forEach((docSnap) => {
-          usersData[docSnap.id] = { id: docSnap.id, ...docSnap.data() };
-        });
-        setUsers(usersData);
         setIsLoading(false);
       },
-      (error) => {
-        clearTimeout(timeoutId);
-        console.error('Error fetching users:', error);
-        setIsLoading(false);
-      }
-    );
-
-    const entriesQuery = query(collection(db, 'entries'), orderBy('date', 'desc'));
-    const unsubEntries = onSnapshot(
-      entriesQuery,
-      (snapshot) => {
-        const entriesData = [];
-        snapshot.forEach((docSnap) => {
-          entriesData.push({ id: docSnap.id, ...docSnap.data() });
-        });
-        setEntries(entriesData);
+      onError: (name, error) => {
+        console.error(`Error fetching ${name}:`, error);
+        setIsUnreachable(true);
       },
-      (error) => {
-        console.error('Error fetching entries:', error);
-      }
-    );
+    });
 
     return () => {
       clearTimeout(timeoutId);
-      unsubUsers();
-      unsubEntries();
+      stop();
     };
-  }, [showToast]);
+  }, []);
 
   // Load groups for current user
   useEffect(() => {
@@ -3344,30 +3320,7 @@ function App() {
     handleFooterTap,
   };
 
-  // Auth loading state
-  if (authLoading) {
-    return (
-      <div className="app">
-        <div className="loading-screen">
-          <div className="spinner" />
-          <p>Loading...</p>
-        </div>
-      </div>
-    );
-  }
-
-  // Loading data
-  if (isLoading) {
-    return (
-      <div className="app">
-        <div className="loading-screen">
-          <div className="spinner" />
-          <p>Loading Row Crew...</p>
-          <p className="loading-subtitle">Connecting to the crew...</p>
-        </div>
-      </div>
-    );
-  }
+  if (authLoading || isLoading) return <LoadingScreen isUnreachable={isUnreachable} />;
 
   return (
     <AppContext.Provider value={contextValue}>

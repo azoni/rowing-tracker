@@ -33,3 +33,6 @@ yarn-error.log*
 .netlify
 
 /artifacts/
+
+# Local emulator logs
+*-debug.log

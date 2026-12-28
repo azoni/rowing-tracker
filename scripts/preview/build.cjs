@@ -14,11 +14,15 @@ webpack({
   resolve: { modules: [modules], extensions: ['.js', '.jsx', '.json'] },
   resolveLoader: { modules: [modules] },
   module: { rules: [
-    { test: /\.[jt]sx?$/, exclude: /node_modules/, use: { loader: 'babel-loader', options: { presets: [path.join(modules, 'babel-preset-react-app')], babelrc: false, configFile: false } } },
+    { test: /\.[jt]sx?$/, exclude: /node_modules/, use: { loader: 'babel-loader', options: { presets: [[path.join(modules, 'babel-preset-react-app'), { runtime: 'automatic' }]], babelrc: false, configFile: false } } },
     { test: /\.css$/, use: ['style-loader', 'css-loader'] },
     { test: /\.(png|jpe?g|svg|webp|gif)$/, type: 'asset/resource' },
   ] },
-  plugins: [new webpack.DefinePlugin({ 'process.env.NODE_ENV': JSON.stringify('development'), 'process.env.PUBLIC_URL': JSON.stringify('') })],
+  plugins: [
+    // Some windows talk to Firestore themselves. Here they get a stand-in that does nothing.
+    new webpack.NormalModuleReplacementPlugin(/^(\.\.\/firebase|firebase\/firestore)$/, path.join(__dirname, 'no-firebase.js')),
+    new webpack.DefinePlugin({ 'process.env.NODE_ENV': JSON.stringify('development'), 'process.env.PUBLIC_URL': JSON.stringify('') }),
+  ],
 }, (error, stats) => {
   if (error) { console.error(error); process.exitCode = 1; return; }
   console.log(stats.toString({ colors: false, all: false, errors: true, warnings: true, timings: true }));

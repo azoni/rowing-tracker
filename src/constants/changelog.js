@@ -12,6 +12,7 @@ export const CHANGELOG = [
       'Visitors get a front page that explains what Row Crew is.',
       'Your year in rowing counts approved rows only, and a new milestone stays on screen until you close it.',
       'The app no longer stores your e-mail address in the crew’s member list.',
+      'Holidays are readable for everyone who uses the light colors.',
     ],
   },
   {

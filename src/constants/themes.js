@@ -31,6 +31,7 @@ export const THEMES = {
   },
   'morning-lake': {
     id: 'morning-lake',
+    light: true,
     name: 'Morning Lake',
     description: 'Ink on still morning water',
     emoji: 'theme_sunrise',

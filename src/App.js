@@ -39,9 +39,7 @@ import {
   QUOTES,
   MILESTONES,
   getMilestoneIndex,
-  THEMES,
   DEFAULT_THEME,
-  getActiveHoliday,
   getMonthlyProgram,
   MONTH_NAMES,
 } from './constants';
@@ -64,6 +62,7 @@ import { buildActivityItem } from './utils/activityItems';
 import { formatDistance, formatExactMeters, plural } from './utils/distance';
 import { getYearSummary } from './utils/yearSummary';
 import { CARD_COLOR } from './utils/shareCard';
+import { applyTheme } from './utils/applyTheme';
 import { CREW_BLADES, registerCrew } from './utils/crewColor';
 import { getPortArrivals } from './utils/crewFeed';
 import EntryForm from './components/EntryForm';
@@ -750,40 +749,7 @@ function App() {
 
   // Apply theme to document (with holiday override)
   useEffect(() => {
-    const theme = THEMES[currentTheme];
-    if (!theme) return;
-
-    const holiday = getActiveHoliday();
-    const colors = holiday
-      ? { ...theme.colors, ...holiday.colorOverrides }
-      : theme.colors;
-
-    const root = document.documentElement;
-    root.setAttribute('data-theme', currentTheme);
-    root.setAttribute('data-holiday', holiday?.id || '');
-
-    // Apply CSS variables
-    root.style.setProperty('--bg-dark', colors.bgDark);
-    root.style.setProperty('--bg-card', colors.bgCard);
-    root.style.setProperty('--bg-card-hover', colors.bgCardHover);
-    root.style.setProperty('--accent-primary', colors.accentPrimary);
-    root.style.setProperty('--accent-secondary', colors.accentSecondary);
-    root.style.setProperty('--accent-gold', colors.accentGold);
-    root.style.setProperty('--text-primary', colors.textPrimary);
-    root.style.setProperty('--text-secondary', colors.textSecondary);
-    root.style.setProperty('--text-muted', colors.textMuted);
-    root.style.setProperty('--border-color', colors.borderColor);
-    root.style.setProperty('--success', colors.success);
-    root.style.setProperty('--error', colors.error || '#ef4444');
-    root.style.setProperty('--warning', colors.warning || '#ffc107');
-    root.style.setProperty('--shadow-glow', colors.shadowGlow);
-    root.style.setProperty('--gradient-start', colors.gradientStart);
-    root.style.setProperty('--gradient-end', colors.gradientEnd);
-    root.style.setProperty('--header-glow', colors.headerGlow);
-    root.style.setProperty('--progress-gradient', colors.progressGradient);
-    root.style.setProperty('--progress-glow', colors.progressGlow);
-
-    // Save preference
+    applyTheme(currentTheme);
     localStorage.setItem('rowcrew_theme', currentTheme);
   }, [currentTheme]);
 

@@ -44,6 +44,9 @@ one, a new member changes nobody's, and nothing is stored. The blade sits beside
 | Gold | `#F2C14E` | `#94690B` | badges, ranks, rows waiting for approval |
 | Mint | `#6FD8AE` | `#17734F` | "Photo verified" |
 
+On a holiday the colours of that day go on top of the dark theme, also for people who use the light one, because holidays
+don't change the text colours (`utils/applyTheme.js`).
+
 One typeface, Archivo: wide and heavy for headlines, condensed for big numbers, normal for everything else.
 
 ## Where things are

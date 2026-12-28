@@ -15,7 +15,7 @@ export default function AppNavigation() {
     aria-current={activeTab === id ? 'page' : undefined} onClick={() => go(id)}>{icon}<span>{label}</span></button>;
 
   return <nav className="crew-nav" aria-label="Main navigation">
-    {signedIn && tab('home', 'Home', <CrewIcon name="home" size={23} />)}
+    {tab('home', 'Home', <CrewIcon name="home" size={23} />)}
     {tab('feed', 'Activity', <CrewIcon name="activity" size={23} />)}
     {signedIn && <button type="button" className="crew-nav-log" onClick={() => setShowLogModal(true)}><span><CrewIcon name="plus" size={22} /></span>Log a row</button>}
     {tab('leaderboard', 'Crew', <CrewIcon name="crew" size={23} />)}

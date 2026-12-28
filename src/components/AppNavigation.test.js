@@ -18,8 +18,8 @@ test('members get their own page and a way to log a row; visitors get the badges
   screen.click('Activity');
   expect(context.setActiveTab).toHaveBeenCalledWith('feed');
 
-  useApp.mockReturnValue({ ...context, currentUser: null, userProfile: null, activeTab: 'feed' });
+  useApp.mockReturnValue({ ...context, currentUser: null, userProfile: null, activeTab: 'home' });
   screen.render(<AppNavigation />);
-  expect(screen.texts('button')).toEqual(['Activity', 'Crew', 'Badges']);
+  expect(screen.texts('button')).toEqual(['Home', 'Activity', 'Crew', 'Badges']);
   screen.remove();
 });

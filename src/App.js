@@ -68,6 +68,7 @@ import { CREW_BLADES, registerCrew } from './utils/crewColor';
 import { getPortArrivals } from './utils/crewFeed';
 import EntryForm from './components/EntryForm';
 import HomeTab from './components/HomeTab';
+import FrontPage from './components/FrontPage';
 import ActivityFeed from './components/ActivityFeed';
 import Leaderboard from './components/Leaderboard';
 import StatsTab from './components/StatsTab';
@@ -125,7 +126,7 @@ function App() {
   const [newUsername, setNewUsername] = useState('');
   const [usernameStatus, setUsernameStatus] = useState(null); // null, 'checking', 'available', 'taken', 'invalid'
   const [recentMilestone, setRecentMilestone] = useState(null);
-  const [activeTab, setActiveTab] = useState('feed'); // Will be set to 'home' after auth
+  const [activeTab, setActiveTab] = useState('home'); // The front page until someone signs in
   const [showLogModal, setShowLogModal] = useState(false);
   const [capturedImage, setCapturedImage] = useState(null);
   const [sessionType, setSessionType] = useState('free_row');
@@ -831,7 +832,7 @@ function App() {
     try {
       await signOut(auth);
       setUserProfile(null);
-      setActiveTab('feed');
+      setActiveTab('home');
     } catch (error) {
       console.error('Sign out error:', error);
     }
@@ -3480,7 +3481,7 @@ function App() {
 
       {/* Main Content */}
       <main className="main-content" id="crew-main" tabIndex={-1}>
-        {activeTab === 'home' && <HomeTab />}
+        {activeTab === 'home' && (currentUser && userProfile ? <HomeTab /> : <FrontPage />)}
         {activeTab === 'feed' && <ActivityFeed />}
         {activeTab === 'leaderboard' && <Leaderboard />}
         {activeTab === 'more' && <StatsTab />}

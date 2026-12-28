@@ -1,8 +1,7 @@
 import React, { useEffect, useMemo } from 'react';
-import confetti from 'canvas-confetti';
 import { useApp } from '../context/AppContext';
 import { getNextMilestone } from '../constants';
-import { CREW_BLADES } from '../utils/crewColor';
+import { cheerArrival } from '../utils/cheer';
 import { formatDistance, formatRemaining, plural } from '../utils/distance';
 import { getMilestoneLeg } from '../utils/milestoneLeg';
 import useDialog from '../utils/useDialog';
@@ -20,9 +19,7 @@ export default function MilestoneCelebration() {
   const close = () => setRecentMilestone(null);
   const dialog = useDialog(Boolean(milestone), close);
 
-  useEffect(() => {
-    if (milestone) confetti({ particleCount: 110, spread: 75, origin: { y: .6 }, colors: CREW_BLADES, disableForReducedMotion: true });
-  }, [milestone]);
+  useEffect(() => { if (milestone) cheerArrival(); }, [milestone]);
 
   if (!milestone) return null;
   return <div className="modal-overlay" onClick={close}>

@@ -14,6 +14,7 @@ export const CHANGELOG = [
       'The app no longer stores your e-mail address in the crew’s member list.',
       'Holidays are readable for everyone who uses the light colors.',
       'If the crew’s rows can’t be loaded, the app says so instead of showing zero.',
+      'After a row you see one thing at a time: your meters, a record, a new port, and the card to share.',
     ],
   },
   {

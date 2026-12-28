@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import Tesseract from 'tesseract.js';
 import html2canvas from 'html2canvas';
-import confetti from 'canvas-confetti';
 import exifr from 'exifr';
 import { db, auth, googleProvider, functions, storage } from './firebase';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
@@ -58,13 +57,15 @@ import AppNavigation from './components/AppNavigation';
 import { getMonthlySummary, getMonthEntries, getThrowdownProgress, getBestRowStreak } from './utils/rowingGoals';
 import { buildLeaderboardStats, getDerivedAchievements, getDerivedAchievementProgress, getMetricProfiles } from './utils/leaderboardStats';
 import { getRowMilestones } from './utils/rowMilestones';
+import { getRowWindows } from './utils/rowWindows';
 import { buildActivityItem } from './utils/activityItems';
 import { formatDistance, formatExactMeters, plural } from './utils/distance';
 import { getYearSummary } from './utils/yearSummary';
 import { CARD_COLOR } from './utils/shareCard';
 import { applyTheme } from './utils/applyTheme';
 import { followLists } from './utils/followLists';
-import { CREW_BLADES, registerCrew } from './utils/crewColor';
+import { cheerRow } from './utils/cheer';
+import { registerCrew } from './utils/crewColor';
 import { getPortArrivals } from './utils/crewFeed';
 import EntryForm from './components/EntryForm';
 import LoadingScreen from './components/LoadingScreen';
@@ -2215,19 +2216,14 @@ function App() {
       
       // Fire confetti for all entries (verified gets full, unverified gets smaller)
       if (verification.status === 'verified' || verification.status === 'pending_review') {
-        fireConfetti();
+        cheerRow();
       } else {
         // Smaller confetti for unverified manual entries
-        fireConfetti(0.3);
+        cheerRow(0.3);
       }
       
       // Show PR celebration if applicable
-      if (isPR) {
-        setTimeout(() => {
-          firePRConfetti();
-          setShowPRModal(finalMeters);
-        }, 500);
-      }
+      if (isPR) setShowPRModal(finalMeters);
 
       // Log row completion to activity feed
       logActivity('row_completed', {
@@ -3104,48 +3100,6 @@ function App() {
     };
   };
 
-  // Fire confetti celebration
-  const fireConfetti = (scale = 1) => {
-    const duration = Math.round(2000 * scale);
-    const particleCount = Math.max(1, Math.round(3 * scale));
-    const end = Date.now() + duration;
-
-    const frame = () => {
-      confetti({
-        particleCount: particleCount,
-        angle: 60,
-        spread: 55,
-        origin: { x: 0, y: 0.7 },
-        colors: CREW_BLADES,
-        disableForReducedMotion: true,
-      });
-      confetti({
-        particleCount: particleCount,
-        angle: 120,
-        spread: 55,
-        origin: { x: 1, y: 0.7 },
-        colors: CREW_BLADES,
-        disableForReducedMotion: true,
-      });
-
-      if (Date.now() < end) {
-        requestAnimationFrame(frame);
-      }
-    };
-    frame();
-  };
-
-  // Big confetti for PR
-  const firePRConfetti = () => {
-    confetti({
-      particleCount: 150,
-      spread: 100,
-      origin: { y: 0.6 },
-      colors: ['#F2C14E', '#FFE6A3', '#F2F5F1'],
-      disableForReducedMotion: true,
-    });
-  };
-
   // Set daily quote on load
   useEffect(() => {
     const today = new Date().toDateString();
@@ -3205,9 +3159,10 @@ function App() {
     showLogModal, setShowLogModal,
     showConfirmModal, setShowConfirmModal,
     showSetupModal, setShowSetupModal,
-    showShareModal, setShowShareModal,
+    ...getRowWindows({ isSaving: isProcessing || isSubmittingManual || showRowCelebration, record: showPRModal, arrival: recentMilestone, share: showShareModal }),
+    setShowShareModal,
     showBustedModal, setShowBustedModal,
-    showPRModal, setShowPRModal,
+    setShowPRModal,
     showAchievementModal, setShowAchievementModal,
     showSettingsModal, setShowSettingsModal,
     showAvatarBuilder, setShowAvatarBuilder, saveAvatar,
@@ -3316,7 +3271,7 @@ function App() {
     wrappedCardRef,
     totalMeters, milestoneProgress, worldProgress,
     showAiFeedbackToast, toasts, setToasts,
-    recentMilestone, setRecentMilestone,
+    setRecentMilestone,
     handleFooterTap,
   };
 
@@ -3326,8 +3281,6 @@ function App() {
     <AppContext.Provider value={contextValue}>
     <div className="app">
       <canvas ref={canvasRef} style={{ display: 'none' }} />
-
-      <MilestoneCelebration />
 
       <Header />
 
@@ -3469,6 +3422,9 @@ function App() {
 
       {/* Log Modal (replaces old Log tab) */}
       <EntryForm />
+
+      {/* Last, so an arrival lies on top of whatever is open */}
+      <MilestoneCelebration />
 
       <footer className="footer" onClick={handleFooterTap}>
         <p><Icon name="ui_globe" size={14} /> One crew. {(WORLD_CIRCUMFERENCE / 1000).toLocaleString()} km around the world.</p>

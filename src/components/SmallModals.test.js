@@ -1,10 +1,12 @@
 import React from 'react';
+import confetti from 'canvas-confetti';
 import { useApp } from '../context/AppContext';
 import { APP_VERSION, CHANGELOG } from '../constants';
 import { createScreen } from '../testing/screen';
 import { ChangelogModal, InstallPrompt, PhotoModal, PRModal } from './SmallModals';
 
 jest.mock('../context/AppContext', () => ({ useApp: jest.fn() }));
+jest.mock('canvas-confetti', () => jest.fn());
 
 let screen;
 const render = (element, context) => { useApp.mockReturnValue(context); screen.render(element); };
@@ -16,6 +18,7 @@ test('a personal best names the distance and closes with Escape', () => {
   const setShowPRModal = jest.fn();
   render(<PRModal />, { showPRModal: 12345, setShowPRModal });
   expect(screen.text('.rc-record')).toContain('Your longest row yet12,345 m');
+  expect(confetti).toHaveBeenCalledTimes(1);
   screen.key('Escape');
   expect(setShowPRModal).toHaveBeenCalledWith(null);
 });

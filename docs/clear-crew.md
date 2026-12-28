@@ -59,6 +59,8 @@ One typeface, Archivo: wide and heavy for headlines, condensed for big numbers, 
 - `utils/followLists.js` lets the app open once the members and the rows are both here, so it never shows a total that is
   still zero. Until then `LoadingScreen` shows the mark, and after ten seconds it says that the rows couldn't be loaded.
   `public/index.html` draws the same picture and holds its styles.
+- `utils/rowWindows.js` puts the windows after a row in order: the count, a record, a new port, the card to share.
+  `utils/cheer.js` has the confetti.
 - `StorySlides` turns pages for the month recap and the year. `CrewCard` is the picture people share. html2canvas draws
   it again and can't read `color-mix()`, `object-fit` or condensed type, so that card keeps to plain hex colours.
 - `CrewMap` and the badge artwork come from the earlier design and kept their function.

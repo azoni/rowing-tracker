@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useApp } from '../context/AppContext';
 import { APP_VERSION, CHANGELOG } from '../constants';
 import Icon from './Icon';
 import BadgeArtwork from './BadgeArtwork';
 import { formatAchievementProgress } from '../utils/achievementDisplay';
+import { cheerRecord } from '../utils/cheer';
 import { formatExactMeters } from '../utils/distance';
 import useDialog from '../utils/useDialog';
 import { CrewMark } from './CrewIdentity';
@@ -14,6 +15,7 @@ export function PRModal() {
   const { showPRModal, setShowPRModal } = useApp();
   const close = () => setShowPRModal(null);
   const dialog = useDialog(Boolean(showPRModal), close);
+  useEffect(() => { if (showPRModal) cheerRecord(); }, [showPRModal]);
   if (!showPRModal) return null;
   return <div className="modal-overlay" onClick={close}>
     <div className="modal rc-record" ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="record-title" onClick={event => event.stopPropagation()}>

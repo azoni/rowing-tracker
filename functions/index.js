@@ -250,9 +250,9 @@ Respond ONLY with valid JSON.`;
     
     // Extract usage for activity logging
     const usage = data.usage || {};
-    // Claude Haiku 4.5: $0.80/$4.00 per 1M tokens
-    const inputCost = (usage.input_tokens || 0) / 1e6 * 0.80;
-    const outputCost = (usage.output_tokens || 0) / 1e6 * 4.00;
+    // Claude Haiku 4.5: $1/$5 per 1M tokens
+    const inputCost = (usage.input_tokens || 0) / 1e6 * 1;
+    const outputCost = (usage.output_tokens || 0) / 1e6 * 5;
     const totalCost = inputCost + outputCost;
 
     // Parse JSON from response

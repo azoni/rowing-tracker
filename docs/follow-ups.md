@@ -9,6 +9,6 @@ The current UI derives the world journey, profile totals, rankings and achieveme
 ## Review existing authorization boundaries
 
 - `firestore.rules` and corresponding Cloud Functions should be reviewed together for profile creation/update permissions and the trust placed in client-writable admin/counter fields. Confirm the actually deployed rules before drawing conclusions about live access; add emulator tests before changing them.
-- `App.js` includes browser-side shared-secret values in cross-application workout-forwarding requests. A browser bundle cannot keep such values confidential. Review server-side authorization and secret rotation with the affected service owner; preserve the intended user consent and integration behavior. Do not copy values into issues, logs, screenshots, or documentation.
+- Done in December 2026: a saved row reaches azoni.ai and Bench Only through this site's own server, `netlify/functions/row-saved.js`. It checks the member's sign-in and passes on the saved row; the keys are in the site's settings.
 
 No secret values are included here. These concerns should receive their own reviewed implementation and deployment rather than being mixed into UI changes.

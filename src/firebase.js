@@ -1,22 +1,12 @@
 // src/firebase.js
-// Firebase configuration - Replace with your own config from Firebase Console
+// The project this app belongs to is in firebase-config.json, from the Firebase Console (Project Settings, Your Apps,
+// Web App). It is public by design: the rules decide who may do what. netlify/functions/row-saved.js reads it too.
 import { initializeApp } from 'firebase/app';
 import { getFirestore } from 'firebase/firestore';
 import { getAuth, GoogleAuthProvider } from 'firebase/auth';
 import { getStorage } from 'firebase/storage';
 import { getFunctions } from 'firebase/functions';
-
-// TODO: Replace this config with your own from Firebase Console
-// Go to: console.firebase.google.com -> Your Project -> Project Settings -> Your Apps -> Web App
-const firebaseConfig = {
-  apiKey: "AIzaSyCygqkD4bqj4pN1A-_pa9PKJtg8vxTCZDc",
-  authDomain: "rowing-tracker-c1e5e.firebaseapp.com",
-  projectId: "rowing-tracker-c1e5e",
-  storageBucket: "rowing-tracker-c1e5e.firebasestorage.app",
-  messagingSenderId: "531303742676",
-  appId: "1:531303742676:web:dc2ccfa3a69b37f09e8f41",
-  measurementId: "G-VHPQQ902S3"
-};
+import firebaseConfig from './firebase-config.json';
 
 // Initialize Firebase
 const app = initializeApp(firebaseConfig);

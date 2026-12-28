@@ -4,6 +4,7 @@ import { Simulate } from 'react-dom/test-utils';
 import { useApp } from '../context/AppContext';
 import { ACHIEVEMENTS } from '../constants';
 import { AchievementModal } from './SmallModals';
+import { plain } from '../testing/screen';
 
 jest.mock('../context/AppContext', () => ({ useApp: jest.fn() }));
 jest.mock('./Icon', () => () => <span aria-hidden="true" />);
@@ -45,7 +46,7 @@ test('shows the selected medal, qualifying rule and real progress without claimi
   expect(container.querySelector('#achievement-description').textContent).toBe(marathon.desc);
   expect(container.querySelector('[data-medal]').dataset).toEqual(expect.objectContaining({ medal: marathon.id, category: 'distance', size: '156' }));
   expect(container.querySelector('.achievement-progress-heading').textContent).toBe('Your progress94%');
-  expect(container.querySelector('.achievement-modal-progress-text').textContent).toBe('40.0km / 42.2km');
+  expect(plain(container.querySelector('.achievement-modal-progress-text'))).toBe('40 km of 42.2 km');
   expect(container.querySelector('.achievement-earned-detail')).toBeNull();
   expect(context.getAchievementProgress).not.toHaveBeenCalled();
 });

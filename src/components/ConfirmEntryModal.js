@@ -83,7 +83,7 @@ function ConfirmEntryModal() {
         aria-labelledby="review-row-title" aria-describedby="review-row-description" aria-busy={isProcessing}
         ref={dialogRef} tabIndex={-1} onClick={event => event.stopPropagation()}>
         <header className="entry-flow-heading">
-          <div><p className="entry-eyebrow">One quick check</p><h2 id="review-row-title">Review your row</h2></div>
+          <h2 id="review-row-title">Review your row</h2>
           <button type="button" className="entry-close" aria-label="Cancel row review" onClick={() => close()} disabled={isProcessing}>×</button>
         </header>
         <p id="review-row-description" className="entry-description">Check these numbers against your monitor. Tap any field to correct it.</p>
@@ -112,7 +112,7 @@ function ConfirmEntryModal() {
             <div className="entry-field"><label htmlFor="review-row-time">Time {fieldIndicator(editableTime, detectedTime)}</label>
               <input id="review-row-time" type="text" value={editableTime} onChange={event => { setEditableTime(event.target.value); setValidationError(''); }}
                 placeholder="23:45" disabled={isProcessing} aria-invalid={invalidTime} aria-describedby="review-time-help" />
-              <p className="entry-field-help" id="review-time-help">Optional · minutes:seconds</p>
+              <p className="entry-field-help" id="review-time-help">Optional, as minutes:seconds</p>
             </div>
             <div className="entry-field"><label htmlFor="review-row-calories">Calories {fieldIndicator(editableCalories, detectedCalories)}</label>
               <input id="review-row-calories" type="number" inputMode="numeric" value={editableCalories} onChange={event => setEditableCalories(event.target.value)}

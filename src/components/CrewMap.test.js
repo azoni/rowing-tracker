@@ -4,6 +4,7 @@ import { Simulate } from 'react-dom/test-utils';
 import { useApp } from '../context/AppContext';
 import { WORLD_METERS } from '../constants/crewJourney';
 import CrewMap from './CrewMap';
+import { plain } from '../testing/screen';
 
 jest.mock('../context/AppContext', () => ({ useApp: jest.fn() }));
 
@@ -100,7 +101,7 @@ test('passport destinations navigate the map and returning to the boat restores 
   click(tokyo);
   expect(button('Explore').getAttribute('aria-pressed')).toBe('true');
   expect(container.querySelector('.exp-destination h3').textContent).toBe('Tokyo');
-  expect(container.querySelector('.exp-destination-progress').textContent).toContain('6,325 km');
+  expect(plain(container.querySelector('.exp-destination-progress'))).toContain('6,325 km');
   expect(viewBox().every(Number.isFinite)).toBe(true);
   key('Tab');
   expect(container.querySelector('[role="dialog"]').contains(document.activeElement)).toBe(true);
@@ -133,14 +134,14 @@ test('live distance updates advance the current leg without replacing a destinat
   context.totalMeters = 1000000;
   render();
   expect(container.querySelector('.exp-destination h3').textContent).toBe('Los Angeles');
-  expect(container.querySelector('.exp-map-toolbar').textContent).toContain('San Francisco → Los Angeles');
+  expect(container.querySelector('.exp-map-toolbar').textContent).toContain('San Francisco to Los Angeles');
   expect(container.querySelector('progress').value).toBe(0);
   click(button('Passport'));
   click(button('Tokyo'));
   context.totalMeters = 1500000;
   render();
   expect(container.querySelector('.exp-destination h3').textContent).toBe('Tokyo');
-  expect(container.querySelector('.exp-map-toolbar').textContent).toContain('Los Angeles → Honolulu');
+  expect(container.querySelector('.exp-map-toolbar').textContent).toContain('Los Angeles to Honolulu');
   click(button('Our boat'));
   expect(container.querySelector('.exp-destination h3').textContent).toBe('Honolulu');
   expect(container.querySelector('progress').value).toBe(0);
@@ -163,7 +164,7 @@ test('crew recognition uses map IDs, valid lifetime distances, and a consistent 
   expect(container.querySelector('.exp-member.is-you').textContent).toContain('Alex Rower (you)');
   expect(container.querySelector('.exp-own-share').textContent).toContain('74.1%');
   expect(container.querySelector('.exp-crew').textContent).toContain('whole crew');
-  expect(container.querySelector('.exp-member-distance').textContent).toContain('500 km');
+  expect(plain(container.querySelector('.exp-member-distance'))).toContain('500 km');
   expect(container.textContent).not.toMatch(/NaN|Infinity|Invalid Rower|Negative Rower/);
 });
 
@@ -177,17 +178,17 @@ test('map contributors, ranks and shares use global derived totals instead of st
   context.totalMeters = 20000;
   context.selectedGroupId = 'only-alex';
   render();
-  expect(container.querySelector('.exp-summary strong').textContent).toBe('20 km');
+  expect(plain(container.querySelector('.exp-summary strong'))).toBe('20 km');
   click(button('The crew'));
   const members = [...container.querySelectorAll('.exp-member')];
   expect(members).toHaveLength(2);
   expect(members[0].textContent).toContain('Sam Rower');
   expect(members[0].querySelector('.exp-member-info small').textContent).toBe('Oar Dipper');
   expect(members[1].querySelector('.exp-member-info small').textContent).toBe('Deckhand');
-  expect(members[1].querySelector('.exp-member-distance').textContent).toBe('5 km25.0%');
+  expect(plain(members[1].querySelector('.exp-member-distance'))).toBe('5 km25.0%');
   expect(container.querySelector('.exp-own-share').textContent).toContain('25.0% of the crew');
-  expect(container.querySelector('.exp-own-share strong').textContent).toBe('5 km');
-  expect(container.textContent).not.toMatch(/Cached Alex|Cached Sam|999,999|1,000 km|No rows yet/);
+  expect(plain(container.querySelector('.exp-own-share strong'))).toBe('5 km');
+  expect(plain(container)).not.toMatch(/Cached Alex|Cached Sam|999,999|1,000 km|No rows yet/);
   expect(context.users.alex.totalMeters).toBe(999999);
 });
 
@@ -219,8 +220,8 @@ test.each([0, -100, Infinity, 'bad'])('an empty crew safely starts in Seattle wi
   context.totalMeters = totalMeters;
   context.users = {};
   render();
-  expect(container.querySelector('.exp-summary').textContent).toContain('0 km');
-  expect(container.querySelector('.exp-map-toolbar').textContent).toContain('Seattle → Portland');
+  expect(plain(container.querySelector('.exp-summary'))).toMatch(/^0 m/);
+  expect(container.querySelector('.exp-map-toolbar').textContent).toContain('Seattle to Portland');
   expect(container.querySelector('.exp-destination h3').textContent).toBe('Portland');
   expect(container.querySelector('progress').value).toBe(0);
   expect(viewBox().every(Number.isFinite)).toBe(true);

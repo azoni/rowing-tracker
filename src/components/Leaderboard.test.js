@@ -1,134 +1,130 @@
 import React, { act } from 'react';
-import { createRoot } from 'react-dom/client';
-import { Simulate } from 'react-dom/test-utils';
 import { useApp } from '../context/AppContext';
+import { createScreen, plain } from '../testing/screen';
 import { buildLeaderboardStats } from '../utils/leaderboardStats';
 import Leaderboard from './Leaderboard';
 
 jest.mock('../context/AppContext', () => ({ useApp: jest.fn() }));
-jest.mock('./Avatar', () => () => <span aria-hidden="true">avatar</span>);
+jest.mock('./Avatar', () => () => <span aria-hidden="true" />);
 
-let container, root, context;
+let screen;
+let context;
 const now = new Date(2026, 9, 25, 12);
-const users = {
-  a: { id: 'a', name: 'Amir', totalMeters: 900000 },
-  b: { id: 'b', name: 'Bea', totalMeters: 1 },
-};
+const users = { a: { id: 'a', name: 'Amir', totalMeters: 900000 }, b: { id: 'b', name: 'Bea', totalMeters: 1 }, c: { id: 'c', name: 'Cam', totalMeters: 5 } };
 const row = (id, userId, extra = {}) => ({
   id, userId, meters: 2000, time: 480, date: new Date(2026, 9, 24, 10).toISOString(),
   verificationStatus: 'verified', machineType: 'concept2_pm5', sessionType: 'distance', ...extra,
 });
-const render = () => act(() => root.render(<Leaderboard />));
-const button = label => [...container.querySelectorAll('button')].find(element => element.textContent.trim() === label);
-const setSearch = value => act(() => Simulate.change(container.querySelector('input[type="search"]'), { target: { value } }));
+const render = () => screen.render(<Leaderboard />);
+const rows = () => screen.all('.rc-places button');
+const fill = (entries, extra = {}) => {
+  const stats = buildLeaderboardStats({ users, now, achievements: [], entries, ...extra });
+  Object.assign(context, {
+    entries, leaderboardStats: stats, getLeaderboard: stats.allTime, getWeeklyLeaderboard: stats.weekly, getStreakLeaderboard: stats.streaks,
+    getAchievementsLeaderboard: stats.achievements, getDistanceRecords: stats.records,
+  });
+};
 
 beforeEach(() => {
-  global.IS_REACT_ACT_ENVIRONMENT = true;
-  jest.useFakeTimers().setSystemTime(now);
-  container = document.createElement('div');
-  document.body.appendChild(container);
-  root = createRoot(container);
-  const stats = buildLeaderboardStats({
-    users, now, achievements: [],
-    entries: [row('a1', 'a'), row('b1', 'b'), row('b2', 'b', { machineType: 'hydrow', time: 400 })],
-  });
+  jest.useFakeTimers('modern');
+  jest.setSystemTime(now);
+  screen = createScreen();
   context = {
-    currentUser: { uid: 'a' }, selectedGroupId: null, getSelectedGroup: jest.fn(),
-    leaderboardTab: 'alltime', leaderboardStats: stats,
-    getLeaderboard: stats.allTime, getWeeklyLeaderboard: stats.weekly, getStreakLeaderboard: stats.streaks,
-    getAchievementsLeaderboard: stats.achievements, getDistanceRecords: stats.records,
-    setShowUserProfileModal: jest.fn(), setShowCrewMap: jest.fn(),
-    setLeaderboardTab: jest.fn(tab => { context.leaderboardTab = tab; root.render(<Leaderboard />); }),
+    currentUser: { uid: 'a' }, users, selectedGroupId: null, getSelectedGroup: jest.fn(), leaderboardTab: 'alltime', challenges: [],
+    getReactionCounts: () => ({}), hasUserReacted: () => false, toggleReaction: jest.fn(), setShowLogModal: jest.fn(),
+    setShowUserProfileModal: jest.fn(), setShowCrewMap: jest.fn(), setLeaderboardTab: jest.fn(tab => { context.leaderboardTab = tab; }),
   };
+  fill([row('a1', 'a'), row('b1', 'b'), row('b2', 'b', { machineType: 'hydrow', time: 400 })]);
   useApp.mockImplementation(() => context);
 });
+afterEach(() => { screen.remove(); jest.useRealTimers(); });
 
-afterEach(() => {
-  act(() => root.unmount());
-  container.remove();
-  jest.useRealTimers();
-  jest.restoreAllMocks();
-});
-
-test('shows ledger totals in native profile buttons while opening the unchanged stored profile', () => {
+test('all time ranks counted rows, not stored counters, and opens the unchanged stored profile', () => {
   render();
-  const rows = container.querySelectorAll('.crew-board-row');
-  expect(rows).toHaveLength(2);
-  expect(rows[0].textContent).toContain('Bea');
-  expect(rows[0].textContent).toContain('4.0k');
-  expect(rows[1].textContent).toContain('2.0k');
-  expect(rows[1].tagName).toBe('BUTTON');
-  rows[1].focus();
-  expect(document.activeElement).toBe(rows[1]);
-  act(() => rows[1].click());
+  expect(rows().map(button => button.getAttribute('aria-label').replace(/\s/g, ' '))).toEqual([
+    'View Bea profile, place 1, 4 km 2 rows, Landlubber', 'View Amir profile, place 2, 2 km 1 row, Landlubber', 'View Cam profile, No rows yet, Landlubber']);
+  expect(screen.text('.rc-head p')).toBe('2 rowers, 6 km together');
+  expect(plain(rows()[1])).toContain('Amir (you)');
+  screen.click(rows()[1]);
   expect(context.setShowUserProfileModal).toHaveBeenCalledWith(users.a);
-  expect(container.textContent).toContain('Pending, rejected, test and future rows do not count');
+  expect(screen.text('.rc-fine')).toBe('Rows that are waiting for approval, not approved, or marked as a test don’t count.');
 });
 
-test('search trims whitespace and preserves the actual place; clear search restores the board', () => {
+test('the bar above the list splits the whole distance by rower', () => {
   render();
-  setSearch('  AMIR ');
-  expect(container.querySelectorAll('.crew-board-row')).toHaveLength(1);
-  expect(container.querySelector('.crew-board-place').textContent).toBe('02');
-  expect(container.querySelector('[role="status"]').textContent).toBe('1 of 2 rowers');
-  setSearch('No match');
-  expect(container.textContent).toContain('No rowers match that name');
-  act(() => Simulate.click(button('Clear search')));
-  expect(container.querySelectorAll('.crew-board-row')).toHaveLength(2);
+  expect(screen.all('.rc-shares span').map(part => part.style.flexGrow)).toEqual(['4000', '2000']);
+  expect(screen.find('.rc-shares').getAttribute('aria-hidden')).toBe('true');
 });
 
-test('announces the selected board and Monday week range, with working map action', () => {
+test('search trims spaces and keeps a rower’s real place', () => {
   render();
-  expect(button('All time').getAttribute('aria-pressed')).toBe('true');
-  act(() => Simulate.click(button('This week')));
-  expect(button('This week').getAttribute('aria-pressed')).toBe('true');
-  expect(button('All time').getAttribute('aria-pressed')).toBe('false');
-  expect(container.textContent).toContain('Oct 19–Oct 25');
-  expect(container.textContent).toContain('Monday–Sunday');
-  act(() => Simulate.click(container.querySelector('[aria-label="Open crew map"]')));
+  const input = screen.find('input[type="search"]');
+  screen.type(input, '  AMIR ');
+  expect(rows()).toHaveLength(1);
+  expect(screen.text('.rc-place')).toBe('2');
+  expect(screen.find('.rc-places li').value).toBe(2);
+  expect(screen.text('[role="status"]')).toBe('1 of 3 members');
+  screen.type(input, 'No match');
+  expect(screen.text('.rc-empty')).toContain('No one by that name.');
+  screen.click('Show everyone');
+  expect(rows()).toHaveLength(3);
+});
+
+test('the chosen view is announced and the map is one tap away', () => {
+  render();
+  const pressed = () => screen.all('[aria-label="Crew view"] button').filter(button => button.getAttribute('aria-pressed') === 'true').map(plain);
+  expect(pressed()).toEqual(['All time']);
+  screen.click('This week');
+  expect(context.setLeaderboardTab).toHaveBeenCalledWith('weekly');
+  render();
+  expect(pressed()).toEqual(['This week']);
+  expect(screen.text('.rc-goal details')).toContain('Monday, Oct 19 to Sunday, Oct 25');
+  screen.click('Open crew map');
   expect(context.setShowCrewMap).toHaveBeenCalledWith(true);
 });
 
-test('records compare one explicit setup at a time and keep different machines out of that ranking', () => {
+test('records compare one machine and kind of row at a time', () => {
   context.leaderboardTab = 'records';
   render();
-  const select = container.querySelector('select');
-  expect(select.labels[0].textContent).toContain('Recorded setup');
+  const select = screen.find('select');
+  expect(plain(select.labels[0])).toContain('Machine and kind of row');
   expect(select.options).toHaveLength(2);
-  expect(select.selectedOptions[0].textContent).toBe('Concept2 PM5 · Distance row');
-  expect(container.querySelectorAll('.crew-board-row')).toHaveLength(2);
-  const hydrow = [...select.options].find(option => option.textContent.includes('Hydrow'));
-  act(() => Simulate.change(select, { target: { value: hydrow.value } }));
-  expect(container.querySelectorAll('.crew-board-row')).toHaveLength(1);
-  expect(container.querySelector('.crew-board-row').textContent).toContain('Bea');
-  expect(container.querySelector('.crew-board-metric').textContent).toContain('6:40.0');
-  expect(container.textContent).toContain('not an official race ranking');
-  act(() => Simulate.click(button('5K')));
-  expect(container.querySelector('select')).toBeNull();
-  expect(container.textContent).toContain('No comparable times at this distance yet');
+  expect(select.selectedOptions[0].textContent).toBe('Concept2 PM5, Distance row');
+  expect(rows()).toHaveLength(2);
+  screen.type(select, [...select.options].find(option => option.textContent.includes('Hydrow')).value);
+  expect(rows()).toHaveLength(1);
+  expect(plain(rows()[0])).toContain('Bea');
+  expect(screen.text('.rc-place-value')).toContain('6:40.0');
+  expect(screen.text('.rc-fine')).toContain('This isn’t an official race ranking');
+  screen.click('5K');
+  expect(screen.find('select')).toBeNull();
+  expect(screen.text('.rc-empty')).toContain('No times to compare at this distance yet.');
 });
 
-test('setup selection recovers when group changes without showing an old group record', () => {
+test('a machine that a group has no record on falls back to one it has', () => {
   context.leaderboardTab = 'records';
   render();
-  const select = container.querySelector('select');
-  const hydrow = [...select.options].find(option => option.textContent.includes('Hydrow'));
-  act(() => Simulate.change(select, { target: { value: hydrow.value } }));
-  const stats = buildLeaderboardStats({ users, entries: [row('a1', 'a')], memberIds: ['a'], now, achievements: [] });
-  context = { ...context, selectedGroupId: 'one', getSelectedGroup: () => ({ name: 'Morning crew' }), getDistanceRecords: stats.records };
+  const select = screen.find('select');
+  screen.type(select, [...select.options].find(option => option.textContent.includes('Hydrow')).value);
+  Object.assign(context, { selectedGroupId: 'one', getSelectedGroup: () => ({ name: 'Morning crew', memberIds: ['a'] }), isGroupAdmin: () => false });
+  fill([row('a1', 'a')], { memberIds: ['a'] });
   render();
-  expect(container.querySelector('select').selectedOptions[0].textContent).toBe('Concept2 PM5 · Distance row');
-  expect(container.querySelectorAll('.crew-board-row')).toHaveLength(1);
-  expect(container.querySelector('.crew-board-row').textContent).toContain('Amir');
-  expect(container.querySelector('h2').textContent).toBe('Morning crew');
+  expect(screen.find('select').selectedOptions[0].textContent).toBe('Concept2 PM5, Distance row');
+  expect(rows()).toHaveLength(1);
+  expect(plain(rows()[0])).toContain('Amir');
+  expect(screen.text('h2')).toBe('Morning crew');
 });
 
-test('empty weekly and awards boards describe their actual state instead of inventing activity', () => {
+test('empty views say what will be there instead of inventing activity', () => {
+  fill([]);
   context.leaderboardTab = 'weekly';
-  context.getWeeklyLeaderboard = [];
   render();
-  expect(container.textContent).toContain('The first eligible row this week will appear here');
-  expect(container.querySelectorAll('.crew-board-row')).toHaveLength(0);
-  act(() => Simulate.click(button('Awards')));
-  expect(container.textContent).toContain('Room for the first badge');
+  expect(screen.text('.rc-head p')).toBe('No rows yet. Someone has to be first.');
+  expect(screen.text('.rc-roster-line')).toContain('The boat is at the dock.');
+  act(() => { context.leaderboardTab = 'streak'; });
+  render();
+  expect(screen.text('.rc-empty')).toContain('Every streak starts with one row.');
+  act(() => { context.leaderboardTab = 'achievements'; });
+  render();
+  expect(screen.text('.rc-empty')).toContain('No badges yet.');
 });

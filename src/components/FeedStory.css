@@ -1,0 +1,21 @@
+.rc-story { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 18px; padding: 16px 0; }
+.rc-story-face { align-self: start; padding: 0; border: 0; background: none; cursor: pointer; }
+.rc-story-port { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--rc-cedar); color: #1B0E05; }
+.rc-story-line { margin: 0; font-size: 1.0625rem; line-height: 1.35; }
+.rc-story-line strong { font-weight: 720; }
+.rc-story-name { display: inline; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 720; letter-spacing: inherit; text-align: left; cursor: pointer; }
+.rc-story-name:disabled, .rc-story-face:disabled { cursor: default; }
+.rc-story-pace { margin: 3px 0 0; color: var(--text-primary); font-size: .9375rem; line-height: 1.45; font-variant-numeric: tabular-nums; }
+.rc-story-meta { display: flex; flex-wrap: wrap; gap: 1px 14px; margin: 2px 0 0; color: var(--text-secondary); font-size: .8125rem; line-height: 1.5; }
+.rc-story-status { display: inline-flex; align-items: center; gap: 4px; }
+.rc-story-status.is-verified { color: var(--success); }
+.rc-story-status.is-waiting { color: var(--warning); }
+.rc-story-badges { display: flex; gap: 8px; margin-top: 10px; }
+.rc-wins { display: grid; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; font-size: .9375rem; line-height: 1.35; }
+.rc-wins li { display: grid; grid-template-columns: 30px minmax(0, 1fr); align-items: center; gap: 10px; }
+.rc-win-art { display: grid; place-items: center start; width: 30px; height: 30px; color: var(--accent-gold); }
+.rc-story.is-brief { gap: 0 16px; padding: 12px 0; align-items: center; }
+.rc-story.is-brief .rc-story-line { font-size: 1rem; }
+.rc-story.is-brief .rc-story-pace { margin-top: 1px; color: var(--text-secondary); font-size: .875rem; }
+.rc-story.is-brief .rc-story-port { width: 36px; height: 36px; }
+@media (hover: hover) { .rc-story-name:not(:disabled):hover { text-decoration: underline; text-underline-offset: 3px; } }

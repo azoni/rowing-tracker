@@ -23,14 +23,14 @@
 .analytics-chart-heading h4 { font: inherit; font-size: 1rem; font-weight: 600; margin: 0; }
 .analytics-chart-heading > span { font-size: .75rem; color: var(--text-secondary); text-align: right; }
 .analytics-chart-plot { display: grid; grid-template-columns: 46px minmax(0, 1fr); margin: 28px 0 12px; }
-.analytics-chart-scale { height: 160px; display: flex; flex-direction: column; justify-content: space-between; color: var(--text-secondary); font-size: .68rem; font-variant-numeric: tabular-nums; pointer-events: none; }
+.analytics-chart-scale { height: 160px; display: flex; flex-direction: column; justify-content: space-between; color: var(--text-secondary); font-size: .75rem; font-variant-numeric: tabular-nums; pointer-events: none; }
 .analytics-week-chart { display: flex; gap: 3px; align-items: flex-start; min-width: 0; padding-bottom: 8px; overflow-x: auto; }
 .analytics-week { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-end; height: 188px; gap: 10px; padding: 0 2px; min-width: 24px; flex: 1; background: transparent; color: var(--text-secondary); border: 0; cursor: pointer; font: inherit; border-radius: 5px; }
 .analytics-bar-track { position: relative; height: 160px; display: flex; align-items: flex-end; justify-content: center; border-bottom: 1px solid var(--border-color); background: linear-gradient(to top, transparent calc(50% - 1px), var(--border-color) 50%, transparent calc(50% + 1px)); }
 .analytics-bar { display: block; width: 70%; max-width: 52px; background: color-mix(in srgb, var(--accent-primary) 85%, var(--bg-card)); border: 1px solid transparent; border-bottom: 0; border-radius: 5px 5px 0 0; box-sizing: border-box; }
 .analytics-week.selected .analytics-bar { background: var(--accent-primary); }
 .analytics-bar.empty { border: 0; }
-.analytics-week-label { white-space: nowrap; font-size: .7rem; text-align: center; min-height: 18px; line-height: 1.4; }
+.analytics-week-label { white-space: nowrap; font-size: .75rem; text-align: center; min-height: 18px; line-height: 1.4; }
 .analytics-week.selected .analytics-week-label { color: var(--text-primary); font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
 .analytics-week-detail { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: baseline; gap: 7px 14px; padding: 16px 0 10px; margin: 0; border-top: 1px solid var(--border-color); font-size: .9rem; font-variant-numeric: tabular-nums; }
 .analytics-week-detail strong { font-size: .8rem; font-weight: 400; color: var(--text-secondary); }
@@ -86,7 +86,7 @@
   .analytics-metric strong { font-size: 1.8rem; }
   .analytics-volume, .analytics-benchmark { padding: 18px; border-radius: 16px; }
   .analytics-chart-plot { grid-template-columns: 40px minmax(0, 1fr); }
-  .analytics-week-label { font-size: .65rem; }
+  .analytics-week-label { font-size: .72rem; }
   .analytics-chart-heading > span { max-width: 13ch; }
 }
 @media (max-width: 370px) {

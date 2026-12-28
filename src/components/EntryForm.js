@@ -89,7 +89,7 @@ function EntryForm() {
       <section className="log-modal entry-flow" role="dialog" aria-modal="true" aria-labelledby="entry-title"
         aria-describedby="entry-description" aria-busy={busy} tabIndex={-1} ref={dialogRef} onClick={e => e.stopPropagation()}>
         <header className="entry-flow-heading">
-          <div><p className="entry-eyebrow">Make it count</p><h2 id="entry-title">Log your row</h2></div>
+          <h2 id="entry-title">Log your row</h2>
           <button type="button" className="entry-close" aria-label="Close log row" onClick={close} disabled={busy}>×</button>
         </header>
         <p className="entry-description" id="entry-description">Add a photo of your monitor, or enter your distance.</p>
@@ -171,7 +171,7 @@ function EntryForm() {
             <button type="submit" className="entry-save-button" disabled={disabled || !validMeters || invalidTime}>
               {isSubmittingManual ? 'Saving your row…' : `Log ${validMeters ? `${meters.toLocaleString()} m` : 'row'}`}
             </button>
-            <p className="entry-field-help entry-manual-note">Manual rows count toward your distance and are marked unverified.</p>
+            <p className="entry-field-help entry-manual-note">Rows you enter by hand count too. They’re marked “Entered by hand”.</p>
           </form>
         )}
 

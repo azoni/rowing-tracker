@@ -1,0 +1,32 @@
+/* A racing lane: two lines of buoys with the crew's boat between them. */
+.rc-boat {
+  position: relative;
+  width: 100%;
+  max-width: 620px;
+  padding: 10px 0;
+  overflow: hidden;
+  --buoys: radial-gradient(circle, color-mix(in srgb, var(--text-primary) 34%, transparent) 1.6px, transparent 2.1px);
+  background: var(--buoys) 0 0 / 14px 6px repeat-x, var(--buoys) 0 100% / 14px 6px repeat-x;
+}
+.rc-boat-moving { position: relative; }
+.rc-boat svg { display: block; width: 100%; height: auto; overflow: visible; }
+.rc-hull { fill: var(--rc-cedar); }
+.rc-hull-line { stroke: color-mix(in srgb, #2B1405 55%, transparent); stroke-width: 1.3; stroke-linecap: round; }
+.rc-hull-ball { fill: var(--text-primary); }
+.rc-seat { fill: color-mix(in srgb, #2B1405 50%, transparent); }
+.rc-seat.is-taken { fill: color-mix(in srgb, #2B1405 70%, transparent); }
+.rc-oar-shaft { stroke: color-mix(in srgb, var(--text-primary) 82%, transparent); stroke-width: 1.7; stroke-linecap: round; }
+.rc-oar { transform: rotate(var(--rest)); }
+.rc-oar.is-port { --rest: -103deg; --reach: -66deg; }
+.rc-oar.is-starboard { --rest: 103deg; --reach: 66deg; }
+.rc-oar.is-starboard .rc-blade-shape { transform: scaleY(-1); transform-origin: 0 7.8px; }
+.rc-boat-faces > span { position: absolute; top: 50%; width: 7.4%; aspect-ratio: 1; transform: translate(-50%, -50%); display: grid; place-items: center; }
+.rc-boat-faces > span > * { width: 100% !important; height: 100% !important; }
+.rc-boat-faces .avatar-svg { height: auto !important; }
+@media (prefers-reduced-motion: no-preference) {
+  /* One stroke when the screen opens: the blades drive back and the boat runs forward. */
+  .rc-boat-moving { animation: rc-glide 1300ms cubic-bezier(.18, .74, .2, 1) both; }
+  .rc-oar { animation: rc-stroke 1050ms cubic-bezier(.36, .02, .22, 1) both; }
+}
+@keyframes rc-glide { from { transform: translateX(-11%); } }
+@keyframes rc-stroke { from { transform: rotate(var(--reach)); } }

@@ -1,0 +1,10 @@
+.modal.rc-reached { --rc-under: var(--bg-card); max-width: 460px; text-align: left; }
+.rc-reached .rc-boat { margin: 26px 0 22px; }
+.modal.rc-reached h2 { margin: 0 0 8px; font-size: 2.25rem; font-stretch: 90%; font-weight: 760; line-height: 1.05; letter-spacing: -.028em; text-align: left; }
+.rc-reached p { margin: 0; color: var(--text-secondary); line-height: 1.5; }
+.rc-reached h3 { margin: 24px 0 6px; font-size: 1.0625rem; font-weight: 700; }
+.rc-reached-list { margin: 0; padding: 0; list-style: none; }
+.rc-reached-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 16px; min-height: 58px; padding: 9px 0; border-top: 1px solid var(--border-color); }
+.rc-reached-list li > span:last-child { text-align: right; }
+.rc-reached-list small { display: block; color: var(--text-secondary); font-size: .8125rem; }
+.rc-reached .rc-reached-next { padding-top: 14px; border-top: 1px solid var(--border-color); }

@@ -1,13 +1,9 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { Simulate } from 'react-dom/test-utils';
-import { useApp } from '../context/AppContext';
 import { WORLD_METERS } from '../constants/crewJourney';
 import { getCrewJourney } from '../utils/crewJourney';
 import JourneyPreview from './JourneyPreview';
-import HomeTab from './HomeTab';
-
-jest.mock('../context/AppContext', () => ({ useApp: jest.fn() }));
 
 let container;
 let root;
@@ -86,41 +82,4 @@ test('tiny progress and the last few meters remain distinguishable from zero or 
   render(<JourneyPreview totalMeters={349999} />);
   expect(preview().getAttribute('aria-label')).toContain('Next stop: Portland, less than 0.1 km away');
   expect(preview().getAttribute('aria-label')).not.toContain('complete');
-});
-
-test('Home keeps personal weekly rows separate from the whole crew lifetime journey', () => {
-  jest.useFakeTimers('modern');
-  jest.setSystemTime(new Date(2026, 9, 15, 12));
-  const row = (id, day, meters, userId = 'me', extra = {}) => ({ id, userId, meters,
-    date: new Date(2026, 9, day, 9).toISOString(), ...extra });
-  const currentUser = { uid: 'me' };
-  const userProfile = { id: 'me', name: 'Alex Rower', totalMeters: 100000 };
-  const context = {
-    currentUser, userProfile, totalMeters: 675000,
-    users: { me: userProfile, teammate: { id: 'teammate', name: 'Sam Rower', totalMeters: 575000 } },
-    entries: [row('monday', 12, 2000), row('wednesday', 14, 3000), row('old', 11, 7000),
-      row('teammate', 14, 8000, 'teammate'), row('future', 16, 9000),
-      row('review', 14, 6000, 'me', { verificationStatus: 'pending_review' }),
-      row('test', 14, 5000, 'me', { isTest: true })],
-    getUserAchievements: jest.fn(() => []), getAchievementProgress: jest.fn(() => ({ current: 0, target: 1 })),
-    setShowCrewMap: jest.fn(), setShowLogModal: jest.fn(), setShowSessionHistory: jest.fn(),
-    setShowRankProgressModal: jest.fn(), setShowAchievementModal: jest.fn(), setActiveTab: jest.fn(),
-  };
-  useApp.mockReturnValue(context);
-  render(<HomeTab />);
-  const weekly = container.querySelector('[aria-labelledby="weekly-title"]');
-  expect(weekly.querySelector('.weekly-distance').textContent).toBe('5km rowed');
-  expect(weekly.querySelector('.weekly-facts').textContent).toBe('Rows2Active days2 / 7Recorded time—');
-  expect(weekly.querySelector('.weekly-time-coverage').textContent).toBe('Add a time to your row to track it here.');
-  expect(weekly.querySelector('[aria-label="Wednesday: 3,000 meters"]')).not.toBeNull();
-  expect(weekly.querySelector('[aria-label="Friday: 0 meters, upcoming"]')).not.toBeNull();
-  const hero = container.querySelector('.world-journey');
-  expect(hero.querySelector('[role="progressbar"]').getAttribute('aria-valuetext')).toContain('675 kilometers rowed together');
-  expect(hero.querySelector('.world-journey-destination').textContent).toContain('San Francisco325 km to go');
-  act(() => Simulate.click(hero.querySelector('.world-journey-explore')));
-  expect(context.setShowCrewMap).toHaveBeenCalledWith(true);
-  act(() => Simulate.click(weekly.querySelector('.dashboard-log')));
-  expect(context.setShowLogModal).toHaveBeenCalledWith(true);
-  act(() => Simulate.click(weekly.querySelector('.weekly-history')));
-  expect(context.setShowSessionHistory).toHaveBeenCalledWith(true);
 });

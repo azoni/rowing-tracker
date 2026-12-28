@@ -4,6 +4,7 @@ import { Simulate } from 'react-dom/test-utils';
 import { useApp } from '../context/AppContext';
 import { ACHIEVEMENTS } from '../constants';
 import UserProfileModal from './UserProfileModal';
+import { plain } from '../testing/screen';
 
 jest.mock('../context/AppContext', () => ({ useApp: jest.fn() }));
 jest.mock('./Avatar', () => ({ user }) => <span data-profile-avatar={user.photoURL} aria-hidden="true" />);
@@ -50,15 +51,15 @@ afterEach(() => {
 
 test('selected profile uses current derived totals and metadata instead of cached counters', () => {
   render();
-  expect([...container.querySelectorAll('.profile-stat-value')].map(node => node.textContent)).toEqual(['5.0k', '2', '3.0k', '3']);
+  expect([...container.querySelectorAll('.profile-stat-value')].map(plain)).toEqual(['5 km', '2', '3,000 m', '3']);
   expect(container.querySelector('.profile-modal-rank').textContent).toContain('Deckhand');
   expect([...container.querySelectorAll('.profile-extra-value')].map(node => node.textContent)).toEqual(['15:00', '40']);
-  expect(container.querySelector('.profile-secondary-stats').textContent).toContain('2.5km');
+  expect(plain(container.querySelector('.profile-secondary-stats'))).toContain('2,500 m');
   expect(container.querySelector('.profile-secondary-stats').textContent).toContain('Rowing sinceOct 2026');
   expect(container.textContent).not.toContain('Member Since');
   expect(container.querySelector('#user-profile-title').textContent).toBe('Current profile name');
   expect(container.querySelector('[data-profile-avatar]').dataset.profileAvatar).toBe('/current-photo.jpg');
-  expect(container.textContent).not.toMatch(/999,999|999999|1000\.0k|Old profile name/);
+  expect(container.textContent).not.toMatch(/999,999|999999|1,000\s?km|Old profile name/);
   expect(context.showUserProfileModal.totalMeters).toBe(999999);
   expect(context.getPersonalRecord).toHaveBeenCalledWith('me');
 });
@@ -69,7 +70,7 @@ test('an open profile follows derived data updates without moving focus or trust
   summary.focus();
   context.metricUsers = { me: { ...context.metricUsers.me, id: 'wrong-stored-id', totalMeters: 7000, uploadCount: 3, totalTime: 1200 } };
   render();
-  expect(container.querySelector('.profile-stat-value').textContent).toBe('7.0k');
+  expect(plain(container.querySelector('.profile-stat-value'))).toBe('7 km');
   expect(container.querySelector('.profile-extra-value').textContent).toBe('20:00');
   expect(document.activeElement).toBe(summary);
   expect(document.body.style.overflow).toBe('hidden');
@@ -90,7 +91,7 @@ test('a legacy context without the derived map still renders its selected profil
   delete context.metricUsers;
   context.showUserProfileModal = { ...context.showUserProfileModal, totalMeters: 1234 };
   render();
-  expect(container.querySelector('.profile-stat-value').textContent).toBe('1.2k');
+  expect(plain(container.querySelector('.profile-stat-value'))).toBe('1.2 km');
   expect(container.querySelector('#user-profile-title').textContent).toBe('Old profile name');
 });
 

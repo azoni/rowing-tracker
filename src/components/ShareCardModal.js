@@ -1,104 +1,32 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
-import { formatMeters } from '../utils';
-import Icon from './Icon';
+import { formatDistance, formatExactMeters, plural } from '../utils/distance';
+import useDialog from '../utils/useDialog';
+import CrewCard, { CardFacts } from './CrewCard';
+import './ShareCardModal.css';
 
-function ShareCardModal() {
-  const {
-    showShareModal, handleCloseShare,
-    shareCardRef, userProfile, shareImageUrl,
-    lastSessionMeters, lastSessionTotalMeters, calculateStreak,
-    currentUser, linkCopied, isCopying, handleCopyLink,
-  } = useApp();
-
+// Right after a row is saved: the picture to send to a friend.
+export default function ShareCardModal() {
+  const { showShareModal, handleCloseShare, shareCardRef, userProfile, shareImageUrl, lastSessionMeters, lastSessionTotalMeters, calculateStreak,
+    currentUser, linkCopied, isCopying, handleCopyLink } = useApp();
+  const dialog = useDialog(showShareModal, handleCloseShare);
   if (!showShareModal) return null;
 
-  return (
-    <div className="modal-overlay" onClick={handleCloseShare}>
-      <div className="share-modal" onClick={(e) => e.stopPropagation()}>
-        <button className="share-close-btn" onClick={handleCloseShare}>✕</button>
-
-        <div className="share-card" ref={shareCardRef}>
-          <div className="share-card-header">
-            <div className="share-card-brand">
-              <span className="share-brand-icon"><Icon name="ui_rowing" size={20} /></span>
-              <span className="share-brand-text">ROW CREW</span>
-            </div>
-            <div className="share-card-date">
-              {new Date().toLocaleDateString('en-US', {
-                weekday: 'short',
-                month: 'short',
-                day: 'numeric',
-                year: 'numeric',
-                timeZone: 'America/Los_Angeles'
-              })}
-            </div>
-          </div>
-
-          <div className="share-card-user">
-            {userProfile?.photoURL ? (
-              <img src={userProfile.photoURL} alt="" className="share-user-avatar" crossOrigin="anonymous" />
-            ) : (
-              <div className="share-user-avatar-placeholder">
-                {userProfile?.name?.charAt(0)?.toUpperCase() || '?'}
-              </div>
-            )}
-            <span className="share-user-name">{userProfile?.name}</span>
-          </div>
-
-          {shareImageUrl && (
-            <div className="share-card-image">
-              <img src={shareImageUrl} alt="Rowing session" crossOrigin="anonymous" />
-            </div>
-          )}
-
-          <div className="share-card-session">
-            <span className="share-session-label">Just rowed</span>
-            <span className="share-session-meters">{lastSessionMeters.toLocaleString()}m</span>
-          </div>
-
-          <div className="share-card-stats">
-            <div className="share-stat">
-              <span className="share-stat-icon"><Icon name="ui_fire" size={16} /></span>
-              <span className="share-stat-value">{calculateStreak(currentUser?.uid)}</span>
-              <span className="share-stat-label">day streak</span>
-            </div>
-            <div className="share-stat-divider"></div>
-            <div className="share-stat">
-              <span className="share-stat-icon"><Icon name="ui_chart" size={16} /></span>
-              <span className="share-stat-value">{formatMeters(lastSessionTotalMeters || 0)}</span>
-              <span className="share-stat-label">total meters</span>
-            </div>
-          </div>
-
-          <div className="share-card-footer">
-            <span>Join us rowing around the world! <Icon name="ui_globe" size={14} /></span>
-            <a
-              href="https://rowcrew.netlify.app"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="share-card-url"
-            >
-              rowcrew.netlify.app
-            </a>
-          </div>
-        </div>
-
-        <div className="share-actions">
-          <button
-            className={`share-copy-btn ${linkCopied ? 'copied' : ''} ${isCopying ? 'copying' : ''}`}
-            onClick={handleCopyLink}
-            disabled={isCopying}
-          >
-            {isCopying ? <><Icon name="ui_pending" size={16} /> Working...</> : linkCopied ? <><Icon name="ui_check" size={16} /> Done!</> : <><Icon name="ui_share" size={16} /> Share</>}
-          </button>
-          <button className="share-done-btn" onClick={handleCloseShare}>
-            Done
-          </button>
-        </div>
+  const user = { ...userProfile, id: currentUser?.uid };
+  const streak = calculateStreak(currentUser?.uid);
+  return <div className="modal-overlay" onClick={handleCloseShare}>
+    <div className="modal rc-share" ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="share-title" onClick={event => event.stopPropagation()}>
+      <button type="button" className="modal-close" aria-label="Close" onClick={handleCloseShare}>✕</button>
+      <h2 id="share-title">Share your row</h2>
+      <CrewCard ref={shareCardRef} user={user} when={new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}>
+        {shareImageUrl && <div className="rc-card-photo" role="img" aria-label="Your photo of the monitor" style={{ backgroundImage: `url("${shareImageUrl}")` }} />}
+        <div><p className="rc-card-who">{user.name || 'A crew member'} rowed</p><p className="rc-card-big">{formatExactMeters(lastSessionMeters)}</p></div>
+        <CardFacts facts={[streak > 0 && [plural(streak, 'day'), 'in a row'], lastSessionTotalMeters > 0 && [formatDistance(lastSessionTotalMeters), 'in all']].filter(Boolean)} />
+      </CrewCard>
+      <div className="rc-share-actions">
+        <button type="button" className="rc-btn is-quiet" onClick={handleCloseShare}>Done</button>
+        <button type="button" className="rc-btn" onClick={handleCopyLink} disabled={isCopying}>{isCopying ? 'Making the picture…' : linkCopied ? 'Ready to send' : 'Share'}</button>
       </div>
     </div>
-  );
+  </div>;
 }
-
-export default ShareCardModal;

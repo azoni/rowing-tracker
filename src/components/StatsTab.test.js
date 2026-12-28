@@ -4,6 +4,7 @@ import { Simulate } from 'react-dom/test-utils';
 import { useApp } from '../context/AppContext';
 import { ACHIEVEMENTS } from '../constants';
 import StatsTab from './StatsTab';
+import { plain } from '../testing/screen';
 
 jest.mock('../context/AppContext', () => ({ useApp: jest.fn() }));
 jest.mock('./Icon', () => () => <span aria-hidden="true" />);
@@ -26,14 +27,15 @@ beforeEach(() => {
   document.body.appendChild(container);
   root = createRoot(container);
   context = {
-    currentUser: { uid: 'me' }, isAdmin: false, entries: [],
+    currentUser: { uid: 'me' }, userProfile: { name: 'Alex Morgan' }, isAdmin: false, entries: [],
     getUserAchievements: jest.fn(() => [{ ...firstRow, unlockedDate: '2026-10-01T12:00:00.000Z' }]),
     getAchievementProgress: jest.fn((userId, achievement) => achievement.id === 'marathon'
       ? { current: 40000, target: 42195 } : { current: 0, target: 100 }),
     setShowAchievementModal: jest.fn(), setShowSessionHistory: jest.fn(),
     setShowRankProgressModal: jest.fn(), setShowSettingsModal: jest.fn(),
     setShowAdminPanel: jest.fn(), loadPendingReviews: jest.fn(),
-    handleSignOut: jest.fn(), handleSignIn: jest.fn(), setShowLogModal: jest.fn(),
+    handleSignOut: jest.fn(), handleSignIn: jest.fn(), setShowLogModal: jest.fn(), setShowChangelogModal: jest.fn(),
+    setShowWrapped: jest.fn(),
   };
   useApp.mockImplementation(() => context);
 });
@@ -98,10 +100,10 @@ test('filters badge levels and can search the qualifying rule rather than only t
 });
 
 test('lifetime overview excludes pending, test and future rows and identifies incomplete recorded time', () => {
-  const row = extra => ({ userId: 'me', meters: 1000, time: 300, date: '2026-10-01T12:00:00.000Z', ...extra });
+  const row = extra => ({ id: JSON.stringify(extra), userId: 'me', meters: 1000, time: 300, date: '2026-10-01T12:00:00.000Z', ...extra });
   context.entries = [row({}), row({ time: null }), row({ verificationStatus: 'pending_review' }), row({ isTest: true }), row({ date: '2027-01-01' })];
   render();
-  expect(container.querySelector('.progress-total strong').textContent).toBe('2.0km');
+  expect(plain(container.querySelector('.progress-total strong'))).toBe('2 km');
   expect(container.querySelector('.progress-total').textContent).toContain('2 rows in the books');
   expect(container.querySelector('.progress-overview-secondary').textContent).toContain('1 of 2 rows have a time');
   expect(container.querySelector('.analytics-coverage').textContent).toContain('1 of 2 rows');
@@ -146,4 +148,32 @@ test('uses the catalog artwork for a compact saved unlock and keeps each card ti
   expect(cards()[0].querySelector('.progress-badge-numbers')).toBeNull();
   act(() => Simulate.click(latest));
   expect(context.setShowAchievementModal).toHaveBeenCalledWith(expect.objectContaining({ id: firstRow.id, category: firstRow.category }));
+});
+
+test('You opens with your own name, blade and rank, and nothing from the old menu is lost', () => {
+  context.isAdmin = true;
+  render();
+  expect(container.querySelector('#progress-heading').textContent).toBe('Alex Morgan');
+  expect(container.querySelector('.rc-you-blade').textContent).toContain('Your blade');
+  const press = text => act(() => Simulate.click([...container.querySelectorAll('.progress-account button')].find(element => plain(element) === text)));
+  [['Your logbook', 'setShowSessionHistory'], ['Your 2025 in rowing', 'setShowWrapped'], ['Ranks and next level', 'setShowRankProgressModal'], ['Profile and settings', 'setShowSettingsModal'],
+    ['What’s new', 'setShowChangelogModal'], ['Admin panel', 'setShowAdminPanel']].forEach(([name, opens]) => {
+    context[opens].mockClear();
+    press(name);
+    expect(context[opens]).toHaveBeenCalledWith(true);
+  });
+  expect(context.loadPendingReviews).toHaveBeenCalledTimes(1);
+  press('Sign out');
+  expect(context.handleSignOut).toHaveBeenCalledTimes(1);
+});
+
+test('the latest rows include one that waits for approval, and say that it does not count yet', () => {
+  const row = (day, extra = {}) => ({ id: `row-${day}`, userId: 'me', meters: 1000 + day, time: 300, date: new Date(2026, 9, day, 9).toISOString(), ...extra });
+  context.entries = [row(1), row(2), row(3, { verificationStatus: 'pending_review' }), row(4), row(5, { userId: 'other' }), row(6, { isTest: true }), row(20)];
+  render();
+  const rows = [...container.querySelectorAll('.rc-logbook-rows li')].map(plain);
+  expect(rows).toHaveLength(3);
+  expect(rows[0]).toContain('1,004 m');
+  expect(rows[1]).toMatch(/1,003 m.*waiting for approval|waiting for approval.*1,003 m/i);
+  expect(plain(container.querySelector('.progress-total strong'))).toBe('3 km');
 });

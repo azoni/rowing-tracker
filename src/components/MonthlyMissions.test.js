@@ -61,7 +61,7 @@ test('reviewing Starter keeps earned progress visible and does not lose the hard
   expect(rhythm.querySelector('[role="progressbar"]').getAttribute('aria-valuenow')).toBe('3');
   expect(rhythm.querySelector('[role="progressbar"]').getAttribute('aria-valuemax')).toBe('3');
   expect(rhythm.querySelectorAll('.mission-levels button')).toHaveLength(3);
-  expect(container.querySelector('.missions-count').getAttribute('aria-label')).toBe('3 of 9 mission levels earned');
+  expect(container.querySelectorAll('.mission-levels .is-earned')).toHaveLength(3);
 });
 
 test('previewing Stretch changes the requirement, target, remaining work, and collected distance stamps', () => {
@@ -82,20 +82,19 @@ test('previewing Stretch changes the requirement, target, remaining work, and co
   expect(level(passport, 'Starter').classList.contains('is-earned')).toBe(true);
 });
 
-test('counts nine available levels across the three missions and logs only after an explicit action', () => {
+test('offers nine levels across the three missions and logs only after an explicit action', () => {
   render();
-  expect(container.querySelector('.missions-count').getAttribute('aria-label')).toBe('3 of 9 mission levels earned');
+  expect(container.querySelectorAll('.mission-levels button')).toHaveLength(9);
   expect(onLog).not.toHaveBeenCalled();
   click([...container.querySelectorAll('button')].find(element => element.textContent.includes('Log a row')));
   expect(onLog).toHaveBeenCalledTimes(1);
-  expect(container.querySelector('.missions-count').getAttribute('aria-label')).toBe('3 of 9 mission levels earned');
+  expect(container.querySelectorAll('.mission-levels .is-earned')).toHaveLength(3);
 });
 
 test('shows all nine levels earned and the finished state when the real criteria are complete', () => {
   const entries = [...Array.from({ length: 12 }, (_, index) => row(index + 1)),
     ...[500, 2000, 5000, 10000].map(meters => row(13, meters))];
   render(entries);
-  expect(container.querySelector('.missions-count').getAttribute('aria-label')).toBe('9 of 9 mission levels earned');
   expect(container.textContent).toContain('Every level collected this month. Nicely rowed.');
   expect(container.querySelectorAll('.mission-levels .is-earned')).toHaveLength(9);
   expect(container.querySelector('.missions-footer button')).toBeNull();

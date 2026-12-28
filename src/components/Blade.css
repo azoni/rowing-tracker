@@ -1,0 +1,13 @@
+.rc-blade { display: block; width: 40px; height: 20px; flex: none; overflow: visible; }
+.rc-blade-under { display: none; }
+.rc-blade-paint { fill: var(--paint); }
+.rc-blade-mark { fill: #12303B; }
+.rc-blade-edge { fill: none; stroke: var(--rc-blade-edge, var(--paint)); stroke-width: 1.7; }
+.rc-avatar { position: relative; display: inline-block; flex: none; width: var(--avatar); min-height: var(--avatar); line-height: 0; }
+/* A drawn head gets the same round place as a photo. */
+.rc-avatar.is-drawn { display: inline-grid; place-items: center; }
+.rc-avatar.is-drawn::before { content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--rc-quiet); }
+.rc-avatar .avatar-svg { position: relative; }
+.rc-avatar-blade { position: absolute; right: calc(var(--avatar) * -.23); top: calc(var(--avatar) * .68); width: calc(var(--avatar) * .58); height: calc(var(--avatar) * .29); transform: rotate(-32deg); }
+/* A gap in the colour underneath keeps the blade readable on any photo. */
+.rc-avatar-blade .rc-blade-under { display: block; fill: var(--rc-under); stroke: var(--rc-under); stroke-width: 8; stroke-linejoin: round; }

@@ -4,30 +4,26 @@ import { APP_VERSION, CHANGELOG } from '../constants';
 import Icon from './Icon';
 import BadgeArtwork from './BadgeArtwork';
 import { formatAchievementProgress } from '../utils/achievementDisplay';
+import { formatExactMeters } from '../utils/distance';
+import useDialog from '../utils/useDialog';
+import { CrewMark } from './CrewIdentity';
 import './AchievementModal.css';
+import './SmallModals.css';
 
 export function PRModal() {
   const { showPRModal, setShowPRModal } = useApp();
-
+  const close = () => setShowPRModal(null);
+  const dialog = useDialog(Boolean(showPRModal), close);
   if (!showPRModal) return null;
-
-  return (
-    <div className="modal-overlay pr-overlay" onClick={() => setShowPRModal(null)}>
-      <div className="pr-modal" onClick={(e) => e.stopPropagation()}>
-        <div className="pr-fireworks"><Icon name="ui_fireworks" size={48} /></div>
-        <h2 className="pr-title">NEW PR! <Icon name="ui_trophy" size={24} /></h2>
-        <p className="pr-meters">{showPRModal?.toLocaleString()}m</p>
-        <p className="pr-subtitle">Personal Record Smashed!</p>
-        <div className="pr-message">
-          <p>You just beat your previous best!</p>
-          <p>Keep pushing those limits! <Icon name="ui_fire" size={16} /></p>
-        </div>
-        <button className="pr-btn" onClick={() => setShowPRModal(null)}>
-          Let's Go! <Icon name="ui_rocket" size={16} />
-        </button>
-      </div>
+  return <div className="modal-overlay" onClick={close}>
+    <div className="modal rc-record" ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="record-title" onClick={event => event.stopPropagation()}>
+      <Icon name="ui_trophy" size={46} />
+      <h2 id="record-title">Your longest row yet</h2>
+      <p className="rc-record-meters">{formatExactMeters(showPRModal)}</p>
+      <p>You’ve never rowed further in one go.</p>
+      <button type="button" className="rc-btn is-wide" onClick={close}>Go on</button>
     </div>
-  );
+  </div>;
 }
 
 export function BustedModal() {
@@ -98,7 +94,7 @@ export function AchievementModal() {
 
         <div className="achievement-modal-content">
           <div className="achievement-medal-display"><BadgeArtwork achievement={showAchievementModal} size={156} /></div>
-          <div className="achievement-classification"><span>{showAchievementModal.category}</span>{showAchievementModal.difficulty && <><span aria-hidden="true">·</span><span>{showAchievementModal.difficulty}</span></>}</div>
+          <div className="achievement-classification"><span>{showAchievementModal.category}</span>{showAchievementModal.difficulty && <>{' '}<span>{showAchievementModal.difficulty}</span></>}</div>
           <h2 id="achievement-title">{showAchievementModal.name}</h2>
           <p className="achievement-modal-desc" id="achievement-description">{showAchievementModal.desc}</p>
           {earned ? <div className="achievement-earned-detail"><span className="achievement-earned-label"><Icon name="ui_check" size={16} /> In your collection</span>{earnedDate && <p className="achievement-modal-date">Earned {earnedDate}</p>}</div> : progress ? <div className="achievement-modal-progress">
@@ -118,20 +114,22 @@ export function AchievementModal() {
 
 export function PhotoModal() {
   const { showPhotoModal, setShowPhotoModal } = useApp();
+  const close = () => setShowPhotoModal(null);
+  const dialog = useDialog(Boolean(showPhotoModal), close);
 
   if (!showPhotoModal) return null;
 
   return (
-    <div className="modal-overlay" onClick={() => setShowPhotoModal(null)}>
-      <div className="modal photo-modal" onClick={(e) => e.stopPropagation()}>
-        <button className="modal-close" onClick={() => setShowPhotoModal(null)}>✕</button>
+    <div className="modal-overlay" onClick={close}>
+      <div className="modal photo-modal" ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Photo of the monitor" onClick={(e) => e.stopPropagation()}>
+        <button type="button" className="modal-close" aria-label="Close the photo" onClick={close}>✕</button>
 
         <div className="photo-modal-content">
           <img src={showPhotoModal.url} alt="Row evidence" className="photo-modal-image" />
 
           <div className="photo-modal-details">
             <p><strong>{showPhotoModal.entry?.user?.name}</strong></p>
-            <p>{showPhotoModal.entry?.meters?.toLocaleString()}m</p>
+            {showPhotoModal.entry?.meters > 0 && <p>{formatExactMeters(showPhotoModal.entry.meters)}</p>}
             <p className="photo-modal-date">
               {new Date(showPhotoModal.entry?.date).toLocaleString()}
             </p>
@@ -140,9 +138,9 @@ export function PhotoModal() {
               <div className="photo-modal-verification">
                 <p>
                   <span className={`verification-status-badge ${showPhotoModal.entry.verificationStatus}`}>
-                    {showPhotoModal.entry.verificationStatus === 'verified' ? <><Icon name="ui_check" size={14} /> Verified</> :
-                     showPhotoModal.entry.verificationStatus === 'pending_review' ? <><Icon name="ui_pending" size={14} /> Pending Review</> :
-                     '? Unverified'}
+                    {showPhotoModal.entry.verificationStatus === 'verified' ? <><Icon name="ui_check" size={14} /> Photo verified</> :
+                     ['pending', 'pending_review'].includes(showPhotoModal.entry.verificationStatus) ? <><Icon name="ui_pending" size={14} /> Waiting for approval</> :
+                     'Not verified'}
                   </span>
                 </p>
                 {showPhotoModal.entry.verificationDetails.displayType && (
@@ -161,165 +159,37 @@ export function PhotoModal() {
 }
 
 export function InstallPrompt() {
-  const {
-    showInstallPrompt, isStandalone, isIOS,
-    deferredPrompt, handleInstallClick, dismissInstallPrompt,
-  } = useApp();
-
+  const { showInstallPrompt, isStandalone, isIOS, deferredPrompt, handleInstallClick, dismissInstallPrompt } = useApp();
   if (!showInstallPrompt || isStandalone) return null;
-
-  return (
-    <div className="install-prompt">
-      <div className="install-prompt-content">
-        <span className="install-prompt-icon"><Icon name="ui_upload" size={24} /></span>
-        <div className="install-prompt-text">
-          <strong>Install Row Crew</strong>
-          <p>Add to your home screen for quick access!</p>
-        </div>
-      </div>
-
-      {isIOS ? (
-        <div className="install-prompt-ios">
-          <p>1. Tap the Share button <span className="ios-share-icon">⬆️</span></p>
-          <p>2. Scroll down and tap "Add to Home Screen"</p>
-          <button className="install-prompt-dismiss" onClick={dismissInstallPrompt}>Got it!</button>
-        </div>
-      ) : deferredPrompt ? (
-        <div className="install-prompt-actions">
-          <button className="install-prompt-btn" onClick={handleInstallClick}>Install</button>
-          <button className="install-prompt-dismiss" onClick={dismissInstallPrompt}>Maybe Later</button>
-        </div>
-      ) : (
-        <div className="install-prompt-ios">
-          <p>Open browser menu and select "Add to Home Screen"</p>
-          <button className="install-prompt-dismiss" onClick={dismissInstallPrompt}>Got it!</button>
-        </div>
-      )}
-    </div>
-  );
+  const canInstall = !isIOS && deferredPrompt;
+  return <aside className="rc-install" aria-label="Put Row Crew on your home screen">
+    <span><CrewMark /></span>
+    <div><strong>Put Row Crew on your home screen</strong>
+      <p>{canInstall ? 'It opens like any other app.' : isIOS ? 'Tap the Share button in Safari, then “Add to Home Screen”.' : 'Open the browser menu, then choose “Add to Home Screen”.'}</p>
+      <div className="rc-install-actions">
+        {canInstall && <button type="button" className="rc-btn is-small" onClick={handleInstallClick}>Install</button>}
+        <button type="button" className="rc-btn is-small is-quiet" onClick={dismissInstallPrompt}>{canInstall ? 'Not now' : 'Got it'}</button>
+      </div></div>
+  </aside>;
 }
 
-export function WelcomeModal() {
-  const {
-    showWelcomeModal, setShowWelcomeModal,
-    handleSignIn, currentUser,
-  } = useApp();
-
-  if (!showWelcomeModal) return null;
-
-  return (
-    <div className="modal-overlay" onClick={() => setShowWelcomeModal(false)}>
-      <div className="modal welcome-modal" onClick={(e) => e.stopPropagation()}>
-        <button className="modal-close" onClick={() => setShowWelcomeModal(false)}>✕</button>
-
-        <div className="welcome-header">
-          <span className="welcome-logo"><Icon name="ui_rowing" size={32} /></span>
-          <h2>Welcome to Row Crew!</h2>
-          <p className="welcome-tagline">The social rowing tracker that makes every meter count</p>
-        </div>
-
-        <div className="welcome-features">
-          <div className="welcome-feature">
-            <span className="welcome-feature-icon"><Icon name="ui_globe" size={24} /></span>
-            <div>
-              <h4>Row Around The World</h4>
-              <p>Join our global community goal to row 40,075km together</p>
-            </div>
-          </div>
-
-          <div className="welcome-feature">
-            <span className="welcome-feature-icon"><Icon name="ui_camera" size={24} /></span>
-            <div>
-              <h4>AI-Verified Rows</h4>
-              <p>Snap a photo of your machine - our AI reads your meters automatically</p>
-            </div>
-          </div>
-
-          <div className="welcome-feature">
-            <span className="welcome-feature-icon"><Icon name="ui_users" size={24} /></span>
-            <div>
-              <h4>Private Groups</h4>
-              <p>Create crews with friends, family, or gym buddies</p>
-            </div>
-          </div>
-
-          <div className="welcome-feature">
-            <span className="welcome-feature-icon"><Icon name="ui_target" size={24} /></span>
-            <div>
-              <h4>Challenges</h4>
-              <p>Compete in distance races, time trials, and team goals</p>
-            </div>
-          </div>
-
-          <div className="welcome-feature">
-            <span className="welcome-feature-icon"><Icon name="ui_trophy" size={24} /></span>
-            <div>
-              <h4>Ranks & Achievements</h4>
-              <p>Level up from Landlubber to Captain as you progress</p>
-            </div>
-          </div>
-
-          <div className="welcome-feature">
-            <span className="welcome-feature-icon"><Icon name="ui_fire" size={24} /></span>
-            <div>
-              <h4>Streaks & Stats</h4>
-              <p>Track your consistency and see detailed analytics</p>
-            </div>
-          </div>
-        </div>
-
-        <div className="welcome-cta">
-          {!currentUser ? (
-            <button className="welcome-signin-btn" onClick={() => { setShowWelcomeModal(false); handleSignIn(); }}>
-              Sign in to start rowing
-            </button>
-          ) : (
-            <button className="welcome-close-btn" onClick={() => setShowWelcomeModal(false)}>
-              Let's Go! <Icon name="ui_rowing" size={16} />
-            </button>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
+const releaseDay = date => new Date(`${date}T12:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 
 export function ChangelogModal() {
   const { showChangelogModal, setShowChangelogModal } = useApp();
-
+  const close = () => setShowChangelogModal(false);
+  const dialog = useDialog(showChangelogModal, close);
   if (!showChangelogModal) return null;
-
-  return (
-    <div className="modal-overlay" onClick={() => setShowChangelogModal(false)}>
-      <div className="modal changelog-modal" onClick={(e) => e.stopPropagation()}>
-        <button className="modal-close" onClick={() => setShowChangelogModal(false)}>✕</button>
-
-        <div className="changelog-header">
-          <span className="changelog-icon"><Icon name="ui_celebrate" size={24} /></span>
-          <h2>What's New!</h2>
-          <p className="changelog-version">Version {APP_VERSION}</p>
-        </div>
-
-        <div className="changelog-content">
-          {CHANGELOG.slice(0, 2).map((release, index) => (
-            <div key={release.version} className={`changelog-release ${index === 0 ? 'latest' : ''}`}>
-              <div className="changelog-release-header">
-                <span className="changelog-release-version">v{release.version}</span>
-                <span className="changelog-release-date">{release.date}</span>
-              </div>
-              <ul className="changelog-changes">
-                {release.changes.map((change, i) => (
-                  <li key={i}>{change}</li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-
-        <button className="changelog-close-btn" onClick={() => setShowChangelogModal(false)}>
-          Got it!
-        </button>
-      </div>
+  return <div className="modal-overlay" onClick={close}>
+    <div className="modal rc-news" ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="news-title" onClick={event => event.stopPropagation()}>
+      <button type="button" className="modal-close" aria-label="Close" onClick={close}>✕</button>
+      <h2 id="news-title">What’s new</h2>
+      <p>You have version {APP_VERSION}.</p>
+      {CHANGELOG.slice(0, 2).map(release => <section key={release.version}>
+        <h3>{releaseDay(release.date)}<span>Version {release.version}</span></h3>
+        <ul>{release.changes.map(change => <li key={change}>{change}</li>)}</ul>
+      </section>)}
+      <button type="button" className="rc-btn is-wide" onClick={close}>Got it</button>
     </div>
-  );
+  </div>;
 }

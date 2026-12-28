@@ -51,15 +51,11 @@ function MonthlyMissions({ missions = [], onLog }) {
   const completed = missions.reduce((total, mission) => total + (mission.completedTiers ?? (mission.complete ? 1 : 0)), 0);
   const total = missions.reduce((sum, mission) => sum + (mission.tiers?.length || 1), 0);
   return (
-    <section className="monthly-missions" aria-labelledby="missions-title">
-      <div className="missions-heading"><div><span className="missions-eyebrow">A LITTLE FURTHER EACH TIME</span>
-        <h2 id="missions-title">Your monthly missions</h2></div>
-        <span className="missions-count" aria-label={`${completed} of ${total} mission levels earned`}>{completed}/{total}<small>levels</small></span>
-      </div>
+    <section className="monthly-missions" aria-label="Your monthly missions">
       <p className="missions-intro">Get started, build a rhythm, then reach for a stretch. Each level is a win.</p>
       <div className="missions-list">{missions.map(mission => <MissionCard key={mission.id} mission={mission} />)}</div>
       <div className="missions-footer"><span>{total > 0 && completed === total ? 'Every level collected this month. Nicely rowed.' : 'Progress resets monthly. Approved photos and manual rows count automatically.'}</span>
-        {completed < total && onLog && <button type="button" onClick={onLog}>Log a row <span aria-hidden="true">↗</span></button>}
+        {completed < total && onLog && <button type="button" onClick={onLog}>Log a row</button>}
       </div>
     </section>
   );

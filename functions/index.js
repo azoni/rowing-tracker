@@ -83,6 +83,51 @@ const checkDuplicateImage = async (imageHash) => {
   return !duplicates.empty;
 };
 
+// "25:07", "1:32:10" or "2:04.5 per 500m" in seconds, null if there is no time in it
+const toSeconds = (text) => {
+  if (typeof text === 'number') return text;
+  const match = /(?:(\d+):)?(\d*):(\d{2}(?:\.\d+)?)/.exec(text || '');
+  return match ? Number(match[1] || 0) * 3600 + Number(match[2]) * 60 + Number(match[3]) : null;
+};
+
+// The answer is one JSON object. If the AI corrected itself and wrote a second one, the last one counts.
+const readAnswer = (text) => {
+  const end = text.lastIndexOf('}') + 1;
+  for (let start = text.lastIndexOf('{'); start >= 0; start = start ? text.lastIndexOf('{', start - 1) : -1) {
+    try {
+      const answer = JSON.parse(text.slice(start, end));
+      if ('isRowingMachineDisplay' in answer) return answer;
+    } catch (e) { /* only a part of it, so start further left */ }
+  }
+  return null;
+};
+
+/**
+ * The AI copies what is printed, and what a Concept2 monitor means by it is worked out here.
+ * After a set distance ("0 m") or a set time (":00") the top left corner has counted down to zero,
+ * and "projected finish" shows the total time or the total meters.
+ */
+const readDisplay = (answer) => {
+  const reading = { ...answer, extractedTime: toSeconds(answer.extractedTime) };
+  const topLeft = String(answer.topLeft || '').trim();
+  if (/^0\s*m\b/i.test(topLeft)) {
+    return { ...reading, extractedMeters: null, extractedTime: toSeconds(answer.projectedFinish), workoutType: 'single_distance', intervalInfo: null };
+  }
+  if (/^[:.]?00(?![:\d])/.test(topLeft)) {
+    return { ...reading, extractedMeters: parseInt(answer.projectedFinish, 10) || answer.extractedMeters, extractedTime: null, workoutType: 'single_time', intervalInfo: null };
+  }
+  return reading;
+};
+
+/**
+ * A Concept2 monitor works out calories from the pace: watts = 2.80 / (seconds per meter)³ and
+ * Cal/hr = watts × 4 × 0.8604 + 300. Turned around, time and calories give the distance.
+ */
+const metersFromCalories = (seconds, calories) => {
+  const watts = (calories / seconds * 3600 - 300) / (4 * 0.8604);
+  return watts > 0 ? seconds / Math.cbrt(2.8 / watts) : 0;
+};
+
 /**
  * Call Claude API directly using fetch
  */
@@ -95,113 +140,48 @@ const verifyWithClaude = async (imageBase64, claimedMeters, sessionType) => {
 
   const isExtractionMode = !claimedMeters || claimedMeters === 0;
 
-  // Query past AI corrections for learning context
-  let learningContext = '';
-  try {
-    // Get recent feedback where ANY correction was made (meters, time, or calories)
-    const feedbackSnap = await db.collection('ai_feedback')
-      .orderBy('createdAt', 'desc')
-      .limit(20)
-      .get();
-
-    if (!feedbackSnap.empty) {
-      const allFeedback = feedbackSnap.docs.map(doc => doc.data());
-
-      // Corrections: AI got it wrong, user fixed it
-      const corrections = allFeedback
-        .filter(d => d.corrections?.meters || d.corrections?.time || d.corrections?.calories || d.corrections?.providedMissingTime || d.corrections?.providedMissingCalories)
-        .slice(0, 8)
-        .map(d => {
-          const parts = [`Display: "${d.aiExtracted?.displayType || 'unknown'}"`];
-          if (d.corrections?.meters) {
-            parts.push(`AI read ${d.aiExtracted?.meters ?? 'null'}m → correct: ${d.userConfirmed?.meters}m`);
-          }
-          if (d.corrections?.time || d.corrections?.providedMissingTime) {
-            parts.push(`AI read time ${d.aiExtracted?.time ?? 'null'}s → correct: ${d.userConfirmed?.time}s`);
-          }
-          if (d.corrections?.calories || d.corrections?.providedMissingCalories) {
-            parts.push(`AI read cal ${d.aiExtracted?.calories ?? 'null'} → correct: ${d.userConfirmed?.calories}`);
-          }
-          return `- ${parts.join(', ')}`;
-        });
-
-      // Zero-reads: AI couldn't extract anything but user provided values
-      const zeroReads = allFeedback
-        .filter(d => !d.aiExtracted?.meters && d.userConfirmed?.meters)
-        .slice(0, 4)
-        .map(d => `- Display: "${d.aiExtracted?.displayType || 'unknown'}", AI extracted nothing → user entered: ${d.userConfirmed.meters}m${d.userConfirmed.time ? `, ${d.userConfirmed.time}s` : ''}${d.machine?.displayName ? ` (${d.machine.displayName})` : ''}`);
-
-      const lines = [...corrections, ...zeroReads];
-      if (lines.length > 0) {
-        learningContext = `\n\nPast corrections from users (learn from these):\n${lines.join('\n')}\nUse these patterns to improve your accuracy.`;
-      }
-    }
-  } catch (e) {
-    console.log('Could not load feedback:', e.message);
-  }
-
+  // No example readings and no past corrections in here: the AI copies the first into its answer, and the second make it
+  // doubt what it read right.
   const extractionHints = `
-You are reading a rowing machine display. There are MANY different screens and layouts. Do your best to extract the data. Use common sense about what each number means.
+The photo should show the display of a rowing machine. There are MANY different screens and layouts. Do your best to extract the data. Use common sense about what each number means.
 
 SANITY CHECK RULES (CRITICAL — apply these to every value):
-- extractedMeters MUST be between 100 and 50000. If a number is less than 100, it is NOT meters — it might be calories, time, intervals, or stroke rate. A typical rowing session is 500-10000m.
-- extractedTime is TOTAL ELAPSED TIME in seconds. A typical session is 60-7200 seconds (1 min to 2 hours). A value like 118.6 means 1 min 58.6 sec. If you see "25:30" that's 1530 seconds.
-- extractedCalories is typically 50-1000 for a session. Small numbers (under 50) might be something else.
-- extractedStrokeRate is strokes per minute, typically 18-40. If you see "s/m" or "SPM" next to a number, that's stroke rate.
-- extractedSplitPace is pace per 500m, typically "1:30" to "3:00". Shown as "X:XX.X /500" on Concept2.
-
-NUMBER ASSIGNMENT LOGIC:
-When you see numbers on the display, assign them to fields based on what makes sense:
-- A 3-5 digit number (500, 2000, 5000, 10000) → likely meters
-- A time format like "MM:SS.s" or "H:MM:SS" → likely elapsed time OR pace
-- If "/500" appears next to a time → that's pace, NOT elapsed time
-- A 2-3 digit number labeled "Cal" → calories
-- A 2-digit number (18-40) with "s/m" or "SPM" → stroke rate
-- A single digit with "Interval" → interval count, NOT meters
-- Numbers under 10 with no units → probably interval count or something else, NOT meters
+- extractedMeters MUST be between 100 and 50000. If a number is less than 100, it is NOT meters — it might be calories, time, intervals, or stroke rate.
+- extractedTime is the TOTAL ELAPSED TIME, as shown on the display. A typical session takes between 1 minute and 2 hours.
+- extractedCalories is the number labeled "Cal". "Cal/hr" is a rate, NOT calories.
+- extractedStrokeRate is strokes per minute, typically 18-40, labeled "s/m" or "SPM".
+- extractedSplitPace is the AVERAGE pace per 500m ("ave /500m" on Concept2). A pace labeled only "/500m" is that of the last strokes: if there is no average, set it to null.
 
 CONCEPT2 PM5 SPECIFICS:
-- Has many different screens (summary, intervals, just row, workout config)
-- ":26r" or ":26" at top often means seconds REMAINING in the current interval/rest
-- "Interval 1" means this is interval workout — the large "1" is the interval NUMBER, NOT meters
-- "ave /500" = average pace per 500m (e.g. "1:58.6 ave /500" means 1 min 58.6s per 500m)
-- A number with "s/m" = stroke rate (e.g. "37 s/m" = 37 strokes per minute)
-- On interval screens: determine the interval distance from context. If you see "Interval 1" + ":26r" + "1:58.6 ave /500" + "37 s/m", this is an IN-PROGRESS interval — meters are NOT visible on this screen
-- On summary screens: the large number is usually total meters
-- CRITICAL: On interval workout screens, you CAN calculate meters even if not directly shown:
-  - If you see "Interval 1" with "/500" pace → this is a 500m interval, so extractedMeters = 500 × interval_count
-  - If you see "Interval 3" with "/500" pace → extractedMeters = 500 × 3 = 1500
-  - The interval distance is often indicated by the pace denominator or workout setup
-  - Set intervalInfo with count and distance so the system can calculate
-- If this is truly mid-interval (has remaining time ":XXr"), still extract what you can and calculate meters from completed intervals
-- After a workout finishes, the PM5 shows a summary with total meters prominently displayed
-- IMPORTANT: If you see "0m" or "0 m" on screen, it usually means this is a CALORIE-BASED or TIME-BASED workout where distance is not the primary metric. Meters are tracked internally but not shown on this display page. In this case:
-  - Set extractedMeters to null (do NOT set it to 0)
-  - Still extract calories, time, Cal/hr, stroke rate, split pace — these ARE visible
-  - Note in reasoning that this appears to be a calorie/time workout with distance not displayed
-  - The system can estimate meters from calories and time
+- The label stands to the right of its number
+- "/500m" is the unit of a pace and can look like "1500m". It is NEVER a distance
+- "split" numbers belong to the last split only, and "projected" numbers are a forecast. NEVER use them as the total meters, time or calories
+- "0 m" or ":00" at the top left is a countdown that reached zero: the distance or the time that was set is not on the display any more. Set extractedMeters or extractedTime to null then, the system works it out
+- Only an interval workout shows the word "Interval" with a number, often under the seconds of rest that remain (":SS r"). The number counts the intervals, it is NOT meters. The length of one interval is not on the display: take 500m. Set intervalInfo to that count and a distance of 500, and extractedMeters to null, the system multiplies them. Without that word, intervalInfo is null
 
 WATERROWER / OTHER MACHINES:
 - Layouts vary — use the sanity checks above to figure out what each number means
 
 IF UNCERTAIN:
 - Set the field to null rather than guessing wrong
-- A wrong value is worse than no value — the user can always enter manually
-- Explain what you see in the reasoning field`;
+- A wrong value is worse than no value — the user can always enter manually`;
 
   const jsonFormat = `{
-  "isRowingMachineDisplay": true/false,
+  "photoShows": "what the photo shows, in a few words: which device, or a sheet of paper, a room...",
+  "onDisplay": "the display line by line from top to bottom, exactly as printed: each number with the label to its right",
+  "overallConfidence": 0-100, how sure you are that these are exactly the numbers printed,
+  "topLeft": what is printed at the top left, with its label (string),
+  "projectedFinish": the value labeled "projected finish" (string) or null,
+  "isRowingMachineDisplay": true for the display of a rowing machine or a rowing app, false for anything else, such as a written note or another machine,
   "displayType": "Concept2 PM5" or "WaterRower S4" or "Generic" or "Unknown" or "Not a rowing machine",
   "extractedMeters": total meters rowed (number or null),
-  "extractedTime": total elapsed time in seconds (number or null),
+  "extractedTime": total elapsed time as shown, "MM:SS.s" or "H:MM:SS" string or null,
   "extractedCalories": number or null,
   "extractedSplitPace": "M:SS.s per 500m" string or null,
   "extractedStrokeRate": number (strokes per minute) or null,
   "machineModel": specific model string or null,
   "workoutType": "single_distance" or "single_time" or "interval" or "just_row" or "unknown",
-  "intervalInfo": { "count": number, "distance": meters_per_interval, "currentInterval": number } or null,
-  "overallConfidence": 0-100,
-  "reasoning": "Explain what screen you see and how you determined each value"
+  "intervalInfo": { "count": number, "distance": meters_per_interval, "currentInterval": number } or null
 }`;
 
   const sessionContext = sessionType && sessionType !== 'free_row'
@@ -215,16 +195,14 @@ ${extractionHints}${sessionContext}
 Respond in this EXACT JSON format only:
 ${jsonFormat}
 
-IMPORTANT: Explain your reasoning. If this is an interval workout showing "Interval 1" with a pace of "1:58.6 /500" and you can see the interval is 500m, then extractedMeters=500 and extractedTime=118.6. Think step by step about what each number on the display means.
-
-Respond ONLY with valid JSON.${learningContext}`
+List what is on the display first, then take every value from that list. Respond ONLY with valid JSON, with nothing before or after it.`
     : `You are an expert at reading rowing machine displays. The user claims: ${claimedMeters} meters. Analyze this photo carefully.
 ${extractionHints}
 
 Respond in this EXACT JSON format only:
 ${jsonFormat.replace('"overallConfidence"', '"matchesClaimed": true/false,\n  "overallConfidence"')}
 
-Respond ONLY with valid JSON.${learningContext}`;
+Respond ONLY with valid JSON.`;
 
   const selectedModel = 'claude-haiku-4-5-20251001';
 
@@ -238,7 +216,7 @@ Respond ONLY with valid JSON.${learningContext}`;
       },
       body: JSON.stringify({
         model: selectedModel,
-        max_tokens: 500,
+        max_tokens: 1500, // several times the usual answer: a cut-off one can't be read
         messages: [
           {
             role: 'user',
@@ -268,20 +246,20 @@ Respond ONLY with valid JSON.${learningContext}`;
     }
 
     const data = await response.json();
-    const responseText = data.content[0].text;
+    const responseText = (data.content || []).map(block => block.text || '').join('');
     
     // Extract usage for activity logging
     const usage = data.usage || {};
-    // Claude Haiku 4.5: $0.80/$4.00 per 1M tokens
-    const inputCost = (usage.input_tokens || 0) / 1e6 * 0.80;
-    const outputCost = (usage.output_tokens || 0) / 1e6 * 4.00;
+    // Claude Haiku 4.5: $1/$5 per 1M tokens
+    const inputCost = (usage.input_tokens || 0) / 1e6 * 1;
+    const outputCost = (usage.output_tokens || 0) / 1e6 * 5;
     const totalCost = inputCost + outputCost;
 
     // Parse JSON from response
-    console.log('Claude raw response:', responseText.substring(0, 500));
-    const jsonMatch = responseText.match(/\{[\s\S]*\}/);
-    if (jsonMatch) {
-      const result = JSON.parse(jsonMatch[0]);
+    console.log('Claude raw response:', responseText.substring(0, 2000));
+    const answer = readAnswer(responseText);
+    if (answer) {
+      const result = readDisplay(answer);
       console.log('Parsed result:', JSON.stringify({ meters: result.extractedMeters, time: result.extractedTime, cal: result.extractedCalories, confidence: result.overallConfidence, display: result.displayType }));
 
       // Log to activity feed
@@ -291,7 +269,6 @@ Respond ONLY with valid JSON.${learningContext}`;
           ? `Extracted: ${result.extractedMeters || '?'}m`
           : `Verified: ${claimedMeters}m ${result.matchesClaimed ? '✓' : '✗'}`,
         description: `${result.displayType || 'Unknown display'}, ${result.overallConfidence}% confidence, ${selectedModel}`,
-        reasoning: result.reasoning || '',
         model: selectedModel,
         tokens: {
           prompt: usage.input_tokens || 0,
@@ -310,7 +287,8 @@ Respond ONLY with valid JSON.${learningContext}`;
 
       return { success: true, ...result };
     }
-    
+
+    console.error('Claude answer could not be read:', data.stop_reason, usage.output_tokens, 'tokens');
     return { success: false, error: 'Could not parse response' };
   } catch (error) {
     console.error('Claude verification error:', error);
@@ -387,7 +365,14 @@ exports.verifyRowEntry = functions.https.onCall(async (data, context) => {
       }
     }
 
-    // Third try: user's average pace from recent entries
+    // Third try: calories and time from a Concept2 screen
+    if (!estimatedMeters && claudeResult.extractedCalories && claudeResult.extractedTime && /concept2|\bpm\d/i.test(claudeResult.displayType)) {
+      estimatedMeters = Math.round(metersFromCalories(claudeResult.extractedTime, claudeResult.extractedCalories) / 500) * 500; // round to nearest 500m
+      metersEstimated = true;
+      console.log(`Estimated meters from calories: ${claudeResult.extractedCalories} cal in ${claudeResult.extractedTime}s → ~${estimatedMeters}m`);
+    }
+
+    // Last try: user's average pace from recent entries
     if (!estimatedMeters && claudeResult.extractedTime && context.auth) {
       try {
         const recentEntries = await db.collection('entries')
@@ -429,7 +414,6 @@ exports.verifyRowEntry = functions.https.onCall(async (data, context) => {
       displayType: claudeResult.displayType,
       isRowingMachineDisplay: claudeResult.isRowingMachineDisplay,
       matchesClaimed: claudeResult.matchesClaimed,
-      reasoning: claudeResult.reasoning,
     };
     
   } catch (error) {

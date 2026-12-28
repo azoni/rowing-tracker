@@ -1,5 +1,7 @@
 # Row Crew: night water (Claude redesign proposal)
 
+> Kept for the record. Since version 5.0.0 the design is described in [clear-crew.md](clear-crew.md).
+
 A design proposal on branch `design/claude-premium`, built to compare with the live "expedition journal". Nothing here
 changes data, rules, Cloud Functions or how rows are counted.
 

@@ -1,0 +1,21 @@
+.modal.rc-record { max-width: 400px; padding-top: 34px; text-align: center; }
+.modal.rc-record h2 { margin: 14px 0 6px; font-size: 1.625rem; font-stretch: 90%; font-weight: 760; letter-spacing: -.02em; }
+.rc-record p { margin: 0; color: var(--text-secondary); }
+.modal.rc-record .rc-record-meters { margin: 0 0 6px; color: var(--accent-gold); font-family: var(--font-display); font-size: clamp(3rem, 16vw, 4.25rem); font-stretch: 74%; font-weight: 820; line-height: 1.05; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+
+/* Sits just above the bottom bar, and beside the rail on a wide screen. */
+.rc-install { position: fixed; z-index: 90; right: 12px; bottom: calc(82px + env(safe-area-inset-bottom, 0px)); left: 12px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; max-width: 460px; margin-inline: auto; padding: 16px; border: 1px solid var(--border-color); border-radius: 18px; background: var(--bg-card); box-shadow: 0 18px 50px -18px rgb(0 0 0 / .6); }
+.rc-install strong { font-size: 1rem; font-weight: 700; }
+.rc-install p { margin: 2px 0 0; color: var(--text-secondary); font-size: .9375rem; line-height: 1.4; }
+.rc-install-actions { display: flex; gap: 8px; margin-top: 12px; }
+@media (min-width: 1024px) { .rc-install { right: 24px; bottom: 24px; left: auto; } }
+
+.modal.rc-news { max-width: 520px; text-align: left; }
+.modal.rc-news h2, .modal.rc-news > p { text-align: left; }
+.modal.rc-news > p { margin-bottom: 8px; }
+.rc-news section { padding: 16px 0 6px; border-top: 1px solid var(--border-color); }
+.rc-news h3 { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 14px; margin: 0 0 10px; font-size: 1.0625rem; font-weight: 700; }
+.rc-news h3 span { color: var(--text-secondary); font-size: .8125rem; font-weight: 500; }
+.rc-news ul { margin: 0; padding-left: 18px; }
+.rc-news li { margin-bottom: 9px; line-height: 1.5; }
+.rc-news li::marker { color: var(--text-secondary); }

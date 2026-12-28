@@ -2,6 +2,7 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { useApp } from '../context/AppContext';
 import ShareCardModal from './ShareCardModal';
+import { plain } from '../testing/screen';
 
 jest.mock('../context/AppContext', () => ({ useApp: jest.fn() }));
 
@@ -17,8 +18,8 @@ test('shares the confirmed eligible total without adding the latest row twice or
   });
   try {
     act(() => root.render(<ShareCardModal />));
-    expect(container.querySelector('.share-session-meters').textContent).toBe('2,000m');
-    expect([...container.querySelectorAll('.share-stat-value')].map(node => node.textContent)).toEqual(['2', '7.0k']);
-    expect(container.textContent).not.toContain('9.0k');
+    expect(plain(container.querySelector('.rc-card-big'))).toBe('2,000 m');
+    expect([...container.querySelectorAll('.rc-card-facts b')].map(plain)).toEqual(['2 days', '7 km']);
+    expect(plain(container)).not.toMatch(/9 km|999/);
   } finally { act(() => root.unmount()); }
 });

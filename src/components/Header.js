@@ -2,24 +2,25 @@ import React, { useEffect, useRef } from 'react';
 import { useApp } from '../context/AppContext';
 import { formatTimeAgo } from '../utils';
 import { getActiveHoliday } from '../constants';
-import Icon from './Icon';
-import AvatarOrPhoto from './Avatar';
+import { getWaitingRows } from '../utils/crewFeed';
+import { plural } from '../utils/distance';
+import CrewIcon from './CrewIcons';
 import { CrewMark } from './CrewIdentity';
 import './ProgressAndCrew.css';
 import './CrewExperience.css';
 
 function Header() {
   const {
-    currentUser, userProfile, isAdmin,
+    currentUser, userProfile, isAdmin, entries,
     showNotifications, setShowNotifications,
     notifications, unreadNotificationCount,
     markAllNotificationsRead, markNotificationRead,
     setExpandedComments, setActiveTab,
     setShowAdminPanel, loadPendingReviews,
-    setShowSettingsModal, setShowWelcomeModal,
     handleSignIn,
   } = useApp();
   const notificationButton = useRef(null);
+  const waiting = isAdmin ? getWaitingRows(entries).length : 0;
   useEffect(() => {
     if (!showNotifications) return undefined;
     const closeOnEscape = event => {
@@ -45,9 +46,10 @@ function Header() {
                   className="admin-btn-header"
                   onClick={() => { setShowAdminPanel(true); loadPendingReviews(); }}
                   title="Admin Panel"
-                  aria-label="Open admin panel"
+                  aria-label={`Open admin panel${waiting ? `, ${plural(waiting, 'row')} waiting for approval` : ''}`}
                 >
-                  <Icon name="ui_shield" size={18} />
+                  <CrewIcon name="shield" size={21} />
+                  {waiting > 0 && <span className="notification-badge">{waiting > 99 ? '99+' : waiting}</span>}
                 </button>
               )}
 
@@ -62,7 +64,7 @@ function Header() {
                   aria-expanded={showNotifications}
                   aria-controls="crew-notifications"
                 >
-                  <Icon name="ui_bell" size={18} color="currentColor" />
+                  <CrewIcon name="bell" size={21} />
                   {unreadNotificationCount > 0 && (
                     <span className="notification-badge">{unreadNotificationCount > 9 ? '9+' : unreadNotificationCount}</span>
                   )}
@@ -112,16 +114,9 @@ function Header() {
                   </>
                 )}
               </div>
-
-              <button className="user-avatar" aria-label="Open profile and settings" onClick={() => setShowSettingsModal(true)}>
-                <AvatarOrPhoto user={userProfile} size={36} />
-              </button>
             </>
           ) : (
-            <>
-              <button className="info-btn" onClick={() => setShowWelcomeModal(true)} title="About Row Crew" aria-label="About Row Crew"><Icon name="ui_info" size={18} /></button>
-              <button className="signin-header-btn" onClick={handleSignIn}>Sign in</button>
-            </>
+            <button className="rc-btn is-small" onClick={handleSignIn}>Sign in</button>
           )}
         </div>
       </div>

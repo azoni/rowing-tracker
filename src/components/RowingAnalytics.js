@@ -70,7 +70,7 @@ function RowingAnalytics({ entries, userId, now = new Date() }) {
     <div className="analytics-benchmark"><div className="analytics-chart-heading"><h4>Your repeat benchmark</h4><span>Pace / 500m</span></div>
       <p className="analytics-pace-definition">Time to cover 500 meters. A lower time is faster.</p>
       {benchmark ? <>
-        <label className="analytics-benchmark-picker"><span className="crew-sr-only">Choose a comparable rowing benchmark</span><select value={benchmark.key} onChange={event => setBenchmarkKey(event.target.value)}>{benchmarks.map(item => <option key={item.key} value={item.key}>{item.meters.toLocaleString()}m · {getMachineName(item.machineType, item.machineCustomName)} · {WORKOUT_LABELS[item.sessionType]}</option>)}</select></label>
+        <label className="analytics-benchmark-picker"><span className="crew-sr-only">Choose a comparable rowing benchmark</span><select value={benchmark.key} onChange={event => setBenchmarkKey(event.target.value)}>{benchmarks.map(item => <option key={item.key} value={item.key}>{item.meters.toLocaleString()} m, {getMachineName(item.machineType, item.machineCustomName)}, {WORKOUT_LABELS[item.sessionType]}</option>)}</select></label>
         <div className="analytics-pace-comparison"><div><span>First on {shortDate(benchmark.first.date)}</span><strong>{pace(benchmark.first.pace)}</strong></div><span className="analytics-pace-arrow" aria-hidden="true">→</span><div><span>Latest on {shortDate(benchmark.latest.date)}</span><strong>{pace(benchmark.latest.pace)}</strong></div></div>
         <figure className="analytics-pace-history">
           <figcaption>Recorded pace over time <span>Lower is faster</span></figcaption>

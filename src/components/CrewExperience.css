@@ -4,7 +4,6 @@
 .app .crew-wordmark-caption { letter-spacing: .035em; }
 .app .header.crew-header .crew-wordmark h1 { background: none; color: var(--text-primary); -webkit-text-fill-color: currentColor; }
 .app .crew-mark { padding: 5px; border: 1px solid color-mix(in srgb, var(--accent-primary) 55%, transparent); border-radius: 50%; width: 46px; height: 46px; }
-.app :is(.crew-board-header h2, .progress-page-heading h2, .crew-log .feed-heading h2) { font-family: Georgia, 'Times New Roman', serif; font-weight: 400; letter-spacing: -.04em; }
 .app .crew-nav { background: color-mix(in srgb, var(--bg-dark) 96%, transparent); }
 .app .crew-nav button.active { color: var(--accent-primary); }
 .app .main-content { padding: 12px 24px 40px; min-width: 0; }
@@ -18,8 +17,7 @@
 .app .crew-nav button { font-size: .8125rem; }
 .app :is(h2, h3) { text-wrap: balance; }
 .app :is(input, select, textarea) { font-size: 1rem; }
-.app .main-content :is(input, select, textarea, .crew-board-search, .progress-search-field) { border-color: var(--control-border); }
-.app :is(.dashboard, .crew-feed, .crew-board, .progress-screen) { font-variant-numeric: tabular-nums; }
+.app .main-content :is(input, select, textarea, .progress-search-field) { border-color: var(--control-border); }
 .crew-skip-link { position: fixed; top: 8px; left: 8px; z-index: 10000; padding: 12px 16px; background: var(--bg-card); color: var(--text-primary); border: 1px solid var(--accent-primary); border-radius: 8px; transform: translateY(-160%); }
 .crew-skip-link:focus { transform: translateY(0); }
 html { scroll-padding-bottom: 110px; }

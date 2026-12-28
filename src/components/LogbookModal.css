@@ -1,0 +1,9 @@
+.rc-logbook-rows { margin: 0; padding: 0; list-style: none; }
+.rc-logbook-rows li { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 62px; padding: 9px 0; border-top: 1px solid var(--border-color); font-variant-numeric: tabular-nums; }
+.rc-logbook-rows li > span:nth-child(2) { margin-left: auto; text-align: right; }
+.rc-logbook-rows small { display: block; color: var(--text-secondary); font-size: .8125rem; }
+.modal.rc-logbook-all { max-width: 520px; }
+.modal.rc-logbook-all h2, .modal.rc-logbook-all > p { text-align: left; }
+.rc-logbook-delete { display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin: 0 -10px 0 -4px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-secondary); cursor: pointer; }
+.rc-logbook-delete:disabled { opacity: .4; }
+@media (hover: hover) { .rc-logbook-delete:hover { background: var(--rc-hover); color: var(--error); } }

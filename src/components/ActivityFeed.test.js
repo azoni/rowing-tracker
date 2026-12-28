@@ -1,263 +1,216 @@
 import React, { act } from 'react';
-import { createRoot } from 'react-dom/client';
-import { Simulate } from 'react-dom/test-utils';
 import { useApp } from '../context/AppContext';
 import { ACHIEVEMENTS } from '../constants';
+import { CREW_STOPS } from '../constants/crewJourney';
+import { createScreen, plain } from '../testing/screen';
 import ActivityFeed from './ActivityFeed';
 
 jest.mock('../context/AppContext', () => ({ useApp: jest.fn() }));
-jest.mock('./Avatar', () => () => <span aria-hidden="true">avatar</span>);
-jest.mock('./CrewPulse', () => ({ compact }) => compact
-  ? <details className="crew-pulse-panel"><summary>This week together</summary><section aria-label="Weekly crew goal" /></details>
-  : <section aria-label="Weekly crew goal" />);
+jest.mock('./Avatar', () => () => <span aria-hidden="true" />);
 
-let root;
-let container;
+let screen;
 let context;
 let items;
-const now = new Date(2026, 9, 15, 12);
-const rower = { id: 'rower-a', name: 'Alex Rivera', totalMeters: 25000 };
-const row = (id, extra = {}) => ({
-  id, userId: rower.id, user: rower, type: 'row', meters: 2000, time: 480,
-  date: new Date(2026, 9, 15, 10).toISOString(), verificationStatus: 'verified', ...extra,
-});
-const render = () => act(() => root.render(<ActivityFeed />));
-const button = text => [...container.querySelectorAll('button')].find(element => element.textContent.trim() === text);
-const namedButton = name => container.querySelector(`button[aria-label="${name}"]`);
-const stateSetter = name => jest.fn(value => {
-  context[name] = typeof value === 'function' ? value(context[name]) : value;
-  root.render(<ActivityFeed />);
-});
+const now = new Date(2026, 9, 15, 12); // a Thursday; the week began on the 12th
+const alex = { id: 'rower-a', name: 'Alex Rivera', totalMeters: 25000 };
+const at = (day, hour = 10) => new Date(2026, 9, day, hour).toISOString();
+const row = (id, extra = {}) => ({ id, userId: alex.id, user: alex, type: 'row', meters: 2000, time: 480, date: at(15), verificationStatus: 'verified', ...extra });
+const badge = (id, achievements, extra = {}) => ({ id, userId: alex.id, user: alex, type: 'achievement', achievement: achievements[0], achievements, date: at(15, 11), ...extra });
+const render = () => screen.render(<ActivityFeed />);
+const stories = () => screen.all('article');
 
 beforeEach(() => {
-  global.IS_REACT_ACT_ENVIRONMENT = true;
-  jest.useFakeTimers().setSystemTime(now);
-  container = document.createElement('div');
-  document.body.appendChild(container);
-  root = createRoot(container);
+  jest.useFakeTimers('modern');
+  jest.setSystemTime(now);
+  screen = createScreen();
   items = [row('actual-session')];
   context = {
-    currentUser: { uid: 'me' }, users: { [rower.id]: rower, me: { name: 'Me' } },
-    isAdmin: false, deleteActivity: jest.fn(), selectedGroupId: null,
-    getSelectedGroup: jest.fn(), isGroupAdmin: jest.fn(() => false), challenges: [],
-    feedSearchQuery: '', feedTypeFilter: 'row', feedPage: 1, isLoading: false,
-    getActivityFeed: jest.fn(() => ({ items, total: items.length, hasMore: false })),
+    currentUser: { uid: 'me' }, users: { [alex.id]: alex, me: { name: 'Me Myself' } }, isAdmin: false, isLoading: false,
+    deleteActivity: jest.fn(), selectedGroupId: null, getSelectedGroup: jest.fn(),
+    feedSearchQuery: '', feedTypeFilter: 'all', feedPage: 1, getActivityFeed: jest.fn(() => ({ items, total: items.length, hasMore: false })),
     handleSignIn: jest.fn(), setShowUserProfileModal: jest.fn(), setShowLogModal: jest.fn(),
-    showReactionPicker: null, REACTION_EMOJIS: ['👏', '🔥'],
-    getReactionCounts: jest.fn(() => ({ '👏': 2 })), hasUserReacted: jest.fn(() => false),
-    toggleReaction: jest.fn().mockResolvedValue(undefined), expandedComments: {},
-    getItemComments: jest.fn(() => []), newComment: {}, replyingTo: {},
-    addComment: jest.fn().mockResolvedValue(undefined), deleteComment: jest.fn(),
-    wrappedDismissed: true, getWrappedStats: jest.fn(() => null), setShowWrapped: jest.fn(),
+    showReactionPicker: null, REACTION_EMOJIS: ['👏', '🔥'], getReactionCounts: jest.fn(() => ({})), hasUserReacted: jest.fn(() => false),
+    toggleReaction: jest.fn().mockResolvedValue(undefined), expandedComments: {}, getItemComments: jest.fn(() => []),
+    newComment: {}, replyingTo: {}, addComment: jest.fn().mockResolvedValue(undefined), deleteComment: jest.fn(),
+    get entries() { return items; },
   };
-  ['feedSearchQuery', 'feedTypeFilter', 'feedPage', 'showReactionPicker', 'expandedComments',
-    'newComment', 'replyingTo', 'wrappedDismissed'].forEach(name => {
-    context[`set${name[0].toUpperCase()}${name.slice(1)}`] = stateSetter(name);
+  ['feedSearchQuery', 'feedTypeFilter', 'feedPage', 'showReactionPicker', 'expandedComments', 'newComment', 'replyingTo'].forEach(name => {
+    context[`set${name[0].toUpperCase()}${name.slice(1)}`] = jest.fn(value => {
+      context[name] = typeof value === 'function' ? value(context[name]) : value;
+      screen.render(<ActivityFeed />);
+    });
   });
   useApp.mockImplementation(() => context);
 });
+afterEach(() => { screen.remove(); jest.useRealTimers(); jest.restoreAllMocks(); });
 
-afterEach(() => {
-  act(() => root.unmount());
-  container.remove();
-  jest.useRealTimers();
-  jest.restoreAllMocks();
-});
-
-test('labels and trims search, resets pagination, and exposes the selected activity filter', () => {
-  context.feedPage = 3;
+test('a story is one sentence, with time, pace, machine and how it was checked under it', () => {
+  items = [row('verified', { machineType: 'other', machineCustomName: 'Boathouse erg', sessionType: 'distance' }), row('manual', { time: null, verificationStatus: 'unverified' }),
+    row('pending', { verificationStatus: 'pending_review' }), row('rejected', { verificationStatus: 'rejected' }), row('broken', { meters: 'NaN' }), row('own', { userId: 'me', user: { id: 'me', name: 'Me Myself' } })];
   render();
-  const input = container.querySelector('#crew-log-search');
-  expect(container.querySelector('label[for="crew-log-search"]').textContent).toContain('rower, group, or challenge');
-  act(() => Simulate.change(input, { target: { value: '  Alex  ' } }));
-  expect(context.getActivityFeed).toHaveBeenLastCalledWith('Alex', 1, 'row');
-  expect(context.setFeedPage).toHaveBeenCalledWith(1);
-  act(() => Simulate.click(button('Milestones')));
-  expect(context.setFeedTypeFilter).toHaveBeenCalledWith('milestone');
-  expect(button('Milestones').getAttribute('aria-pressed')).toBe('true');
-  act(() => Simulate.click(namedButton('Clear rower search')));
-  expect(input.value).toBe('');
+  expect(stories().map(story => story.getAttribute('aria-label').replace(/\s/g, ' '))).toEqual(['Alex Rivera rowed 2,000 m', 'Alex Rivera rowed 2,000 m', 'Alex Rivera rowed 2,000 m',
+    'Alex Rivera rowed 2,000 m', 'Alex Rivera rowed an unknown distance', 'You rowed 2,000 m']);
+  expect(stories().map(story => story.querySelector('.rc-story-pace') && plain(story.querySelector('.rc-story-pace'))).slice(0, 2)).toEqual(['8:00 at 2:00.0 per 500 m', null]);
+  expect(plain(stories()[0].querySelector('.rc-story-meta'))).toBe('2h ago Set distance on Boathouse erg Photo verified');
+  expect(stories().map(story => plain(story.querySelector('.rc-story-status'))).slice(1, 4)).toEqual(['Entered by hand', 'Waiting for approval, not counted yet', 'Not approved, not counted']);
+  expect(stories()[0].querySelector('time').dateTime).toBe(items[0].date);
+  expect(screen.text()).not.toMatch(/NaN|Invalid Date/);
+  screen.click(stories()[0].querySelector('.rc-story-name'));
+  expect(context.setShowUserProfileModal).toHaveBeenCalledWith(alex);
 });
 
-test('describes only eligible rows in view and groups real sessions by local date', () => {
-  items = [
-    row('verified', { meters: '2000' }),
-    row('manual', { meters: 1000, verificationStatus: 'unverified' }),
-    row('pending', { meters: 50000, verificationStatus: 'pending_review' }),
-    row('rejected', { meters: 50000, verificationStatus: 'rejected' }),
-    row('future', { meters: 50000, date: new Date(2026, 9, 16, 10).toISOString() }),
-    row('test', { meters: 50000, isTest: true }),
-    row('invalid', { meters: 'NaN' }),
-    { id: 'joined', type: 'join', user: rower, date: new Date(2026, 9, 14, 10).toISOString() },
-  ];
+test('stories are grouped by week, and a week’s total counts only rows that count', () => {
+  items = [row('verified', { meters: '2000' }), row('manual', { meters: 1000, verificationStatus: 'unverified', date: at(12) }), row('pending', { meters: 50000, verificationStatus: 'pending_review' }),
+    row('test', { meters: 50000, isTest: true }), { id: 'joined', type: 'join', userId: alex.id, user: alex, date: at(11) }, row('older', { date: at(2) })];
   context.getActivityFeed.mockImplementation(() => ({ items, total: 30, hasMore: true }));
   render();
-  expect(container.querySelector('[role="status"]').textContent).toBe('Showing 8 of 30 entries');
-  expect(container.querySelector('.crew-log-summary').textContent).toBe('3,000 m in view');
-  expect(container.querySelector('.crew-log-summary').getAttribute('aria-label')).toBe('2 counted rows in view, 3,000 meters');
-  expect([...container.querySelectorAll('.crew-log-day')].map(element => element.textContent)).toEqual(['Today', 'Fri, Oct 16', 'Today', 'Yesterday']);
-  expect(container.querySelector('.crew-log-summary-note')).not.toBeNull();
-  act(() => Simulate.click(button('Load more (22 remaining)')));
+  expect(screen.texts('.rc-feed-week header')).toEqual(['This week3 km by 1 rower', 'Last week', 'Sep 28 to Oct 42 km by 1 rower']);
+  expect(screen.text('[role="status"]')).toBe('Showing 6 of 30 stories');
+  screen.click('Show older activity (24 more)');
   expect(context.feedPage).toBe(2);
-});
-
-test('shows accessible session metrics and explicit verification without inventing missing time or pace', () => {
-  items = [row('verified', { machineType: 'other', machineCustomName: 'Boathouse erg', sessionType: 'distance' }), row('manual', { time: null, verificationStatus: 'unverified' }), row('pending', { verificationStatus: 'pending_review' })];
+  // While a search or a filter leaves rows out, a total for the week would be misleading.
+  context.feedSearchQuery = 'Alex';
   render();
-  const articles = container.querySelectorAll('article');
-  expect(articles[0].getAttribute('aria-label')).toBe('Alex Rivera rowing session');
-  expect([...articles[0].querySelectorAll('dt')].map(element => element.textContent)).toEqual(['Distance', 'Time', 'Pace / 500 m']);
-  expect(articles[0].textContent).toContain('2:00.0');
-  expect(articles[0].textContent).toContain('Photo verified');
-  expect(articles[0].textContent).toContain('Boathouse erg');
-  expect(articles[0].querySelector('.crew-log-what').textContent).toBe('Distance row on Boathouse erg');
-  expect(articles[0].querySelector('.crew-log-row-details').compareDocumentPosition(articles[0].querySelector('dl')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(articles[1].querySelector('.crew-log-what')).toBeNull();
-  expect(articles[1].querySelectorAll('dt')).toHaveLength(1);
-  expect(articles[1].textContent).toContain('Manual entry');
-  expect(articles[2].textContent).toContain('Awaiting review');
-  expect(articles[0].querySelector('time').dateTime).toBe(items[0].date);
-  act(() => Simulate.click(articles[0].querySelector('.feed-profile-link')));
-  expect(context.setShowUserProfileModal).toHaveBeenCalledWith(rower);
+  expect(screen.texts('.rc-feed-week header')).toEqual(['This week', 'Last week', 'Sep 28 to Oct 4']);
 });
 
-test('renders earned badge artwork while preserving single and grouped achievement names', () => {
-  const achievements = ACHIEVEMENTS.slice(0, 4).map(({ id, name }) => ({ id, name }));
-  items = [
-    { ...row('earned-one'), type: 'achievement', achievement: achievements[0] },
-    { ...row('earned-many'), type: 'achievement', achievement: achievements[0], achievements },
-  ];
+test('badges sit under the row that earned them; on another day they are a story of their own', () => {
+  const four = ACHIEVEMENTS.slice(0, 4).map(({ id, name }) => ({ id, name }));
+  items = [badge('with-row', [four[0]]), row('the-row'), badge('alone', four, { date: at(14) })];
   render();
-  const articles = container.querySelectorAll('article');
-  expect(articles[0].textContent.replace(/\s+/g, ' ')).toContain(`unlocked ${achievements[0].name}`);
-  expect(articles[0].querySelectorAll('.badge-artwork')).toHaveLength(1);
-  expect(articles[1].querySelectorAll('.badge-artwork')).toHaveLength(3);
-  achievements.slice(0, 3).forEach(achievement => expect(articles[1].textContent).toContain(achievement.name));
-  expect(articles[1].textContent).toContain('+1 more');
-  expect(articles[1].textContent).not.toContain(achievements[3].name);
-  expect([...container.querySelectorAll('.badge-artwork')].every(art => art.getAttribute('aria-hidden') === 'true')).toBe(true);
+  expect(stories()).toHaveLength(2);
+  expect(plain(stories()[0].querySelector('.rc-wins'))).toBe(`Earned ${four[0].name}`);
+  expect(stories()[1].getAttribute('aria-label')).toBe(`Alex Rivera earned ${four[0].name}, ${four[1].name}, ${four[2].name} and ${four[3].name}`);
+  expect(stories()[1].querySelectorAll('.badge-artwork')).toHaveLength(4);
+  expect(screen.all('.badge-artwork').every(art => art.closest('[aria-hidden="true"]'))).toBe(true);
 });
 
-test('uses a real empty state once loading finishes and lets a member log a first row', () => {
+test('a new port is everyone’s news and says whose row took the boat there', async () => {
+  items = [{ id: 'port-portland', type: 'port', userId: alex.id, user: alex, stop: CREW_STOPS[1], next: CREW_STOPS[2], date: at(15) }];
+  render();
+  expect(plain(stories()[0].querySelector('.rc-story-line'))).toBe('The boat reached Portland');
+  expect(plain(stories()[0].querySelector('.rc-story-pace'))).toBe('Alex Rivera’s row took it there. San Francisco is 650 km further.');
+  await screen.clickAndWait('👏 Kudos for this news, 0 so far');
+  expect(context.toggleReaction).toHaveBeenCalledWith('port-portland', '👏');
+});
+
+test('search is trimmed and starts at the first page, and closing it brings everything back', () => {
+  context.feedPage = 3;
+  render();
+  screen.click('Search activity');
+  const input = screen.find('#activity-search input');
+  expect(plain(input.labels[0])).toContain('Find a rower, group, or challenge');
+  screen.type(input, '  Alex  ');
+  expect(context.getActivityFeed).toHaveBeenLastCalledWith('Alex', 1, 'all');
+  screen.click('Milestones');
+  expect(context.setFeedTypeFilter).toHaveBeenCalledWith('milestone');
+  expect(screen.button('Milestones').getAttribute('aria-pressed')).toBe('true');
+  screen.click('Close search');
+  expect(context.feedSearchQuery).toBe('');
+  expect(screen.find('#activity-search')).toBeNull();
+  expect(document.activeElement).toBe(screen.button('Search activity'));
+});
+
+test('no results offers the way back, and loading is never mistaken for empty', () => {
   items = [];
-  context.feedTypeFilter = 'all';
+  Object.assign(context, { feedSearchQuery: 'No such rower', feedTypeFilter: 'milestone', feedPage: 4 });
+  render();
+  expect(screen.text('.rc-empty')).toContain('Nothing found for “No such rower”');
+  screen.click('Show everything');
+  expect([context.feedSearchQuery, context.feedTypeFilter, context.feedPage]).toEqual(['', 'all', 1]);
   context.isLoading = true;
   render();
-  expect(container.textContent).toContain('Fetching the latest');
-  expect(container.textContent).not.toContain('A fresh page');
+  expect(screen.text('.rc-empty')).toBe('Fetching the latest from the crew…');
   context.isLoading = false;
   render();
-  expect(container.querySelector('.crew-log-empty').textContent).toContain('A fresh page for your crew');
-  expect(container.querySelector('.skeleton-feed')).toBeNull();
-  act(() => Simulate.click(container.querySelector('.crew-log-empty-primary')));
+  expect(screen.text('.rc-empty')).toContain('Nothing has happened yet');
+  screen.click('Log a row');
   expect(context.setShowLogModal).toHaveBeenCalledWith(true);
 });
 
-test('no results offers a complete filter reset without confusing it with a loading state', () => {
-  items = [];
-  context.feedSearchQuery = 'No such rower';
-  context.feedTypeFilter = 'milestone';
-  context.feedPage = 4;
-  render();
-  expect(container.querySelector('.crew-log-empty').textContent).toContain('No matches for “No such rower”');
-  act(() => Simulate.click(button('Show all activity')));
-  expect(context.feedSearchQuery).toBe('');
-  expect(context.feedTypeFilter).toBe('all');
-  expect(context.feedPage).toBe(1);
-});
-
-test('guests can read sessions and open profiles but cannot send reactions or comments', () => {
+test('visitors can read stories and open profiles, but not react or comment', () => {
   context.currentUser = null;
   render();
-  expect(container.querySelectorAll('article')).toHaveLength(1);
-  expect(container.querySelector('.feed-interactions-compact')).toBeNull();
-  expect(button('Log a row')).toBeUndefined();
-  act(() => Simulate.click(button('Sign in with Google')));
+  expect(stories()).toHaveLength(1);
+  expect(screen.find('.rc-responses')).toBeNull();
+  expect(screen.buttons('Log a row')).toHaveLength(0);
+  screen.click('View Alex Rivera profile');
+  expect(context.setShowUserProfileModal).toHaveBeenCalledWith(alex);
+  screen.click('Sign in with Google');
   expect(context.handleSignIn).toHaveBeenCalledTimes(1);
-  act(() => Simulate.click(namedButton('View Alex Rivera profile')));
-  expect(context.setShowUserProfileModal).toHaveBeenCalledWith(rower);
+  expect(context.toggleReaction).not.toHaveBeenCalled();
 });
 
-test('reaction picker closes on Escape and returns focus, while repeated taps await the existing save', async () => {
+test('kudos go to exactly this story once, however often it is tapped while saving', async () => {
   let finish;
+  context.getReactionCounts.mockReturnValue({ '👏': 2, '🔥': 1 });
   context.toggleReaction.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
   render();
-  const opener = namedButton('Add a reaction');
-  act(() => Simulate.click(opener));
-  expect(container.querySelector('[aria-label="Choose a reaction"]')).not.toBeNull();
-  act(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
-  expect(container.querySelector('[aria-label="Choose a reaction"]')).toBeNull();
-  expect(document.activeElement).toBe(opener);
-  act(() => {
-    Simulate.click(namedButton('👏: 2 reactions'));
-    Simulate.click(namedButton('👏: 2 reactions'));
-  });
-  expect(context.toggleReaction).toHaveBeenCalledTimes(1);
-  expect(context.toggleReaction).toHaveBeenCalledWith('actual-session', '👏');
-  expect(opener.disabled).toBe(true);
+  const kudos = screen.button('👏 Kudos for Alex Rivera’s story, 2 so far');
+  act(() => { kudos.click(); kudos.click(); });
+  expect(context.toggleReaction.mock.calls).toEqual([['actual-session', '👏']]);
+  expect([kudos, screen.button('🔥: 1 reaction'), screen.button('Add a reaction')].every(button => button.disabled)).toBe(true);
   await act(async () => finish());
-  expect(opener.disabled).toBe(false);
+  expect(kudos.disabled).toBe(false);
 });
 
-test('comments preserve owner and reply bindings, block duplicate submits, and recover with the draft on failure', async () => {
+test('you are not asked to cheer for yourself, but you see the kudos you got', () => {
+  items = [row('mine', { userId: 'me', user: { id: 'me', name: 'Me Myself' } })];
+  render();
+  expect(screen.buttons(/Kudos/)).toHaveLength(0);
+  context.getReactionCounts.mockReturnValue({ '👏': 1 });
+  render();
+  expect(screen.buttons('👏 Kudos for your own story, 1 so far')).toHaveLength(1);
+});
+
+test('the reaction picker closes with Escape, or after a choice, and gives the focus back', async () => {
+  render();
+  const opener = screen.button('Add a reaction');
+  screen.click(opener);
+  expect(screen.find('[aria-label="Choose a reaction"]')).not.toBeNull();
+  screen.key('Escape');
+  expect(screen.find('[aria-label="Choose a reaction"]')).toBeNull();
+  expect(document.activeElement).toBe(opener);
+  screen.click(opener);
+  await screen.clickAndWait('React with 🔥');
+  expect(context.toggleReaction).toHaveBeenCalledWith('actual-session', '🔥');
+  expect(screen.find('[aria-label="Choose a reaction"]')).toBeNull();
+});
+
+test('a comment is posted once, keeps who it answers, and your text survives a failure', async () => {
   let fail;
-  context.getItemComments.mockReturnValue([{ id: 'comment-a', userId: rower.id, text: 'Great row!' }]);
+  context.getItemComments.mockReturnValue([{ id: 'comment-a', userId: alex.id, text: 'Great row!' }]);
   context.addComment.mockImplementation(() => new Promise((resolve, reject) => { fail = reject; }));
   render();
-  act(() => Simulate.click(namedButton('Show comments (1)')));
-  expect(namedButton('Delete your comment')).toBeNull();
-  act(() => Simulate.click(namedButton('Reply to Alex Rivera')));
-  expect(context.replyingTo['actual-session']).toEqual({ commentId: 'comment-a', userId: rower.id, userName: rower.name });
-  const input = container.querySelector('.comment-add-row input');
-  act(() => Simulate.change(input, { target: { value: 'Thanks, Alex!' } }));
-  const form = container.querySelector('form');
-  act(() => { Simulate.submit(form); Simulate.submit(form); });
-  expect(context.addComment).toHaveBeenCalledTimes(1);
-  expect(context.addComment).toHaveBeenCalledWith('actual-session', rower.id);
-  expect(input.disabled).toBe(true);
-  expect(namedButton('Posting comment').disabled).toBe(true);
+  expect(screen.text('.rc-comment-latest')).toBe('Alex Great row!');
+  screen.click('Show comments (1)');
+  expect(screen.buttons('Delete your comment')).toHaveLength(0);
+  screen.click('Reply to Alex Rivera');
+  expect(context.replyingTo['actual-session']).toEqual({ commentId: 'comment-a', userId: alex.id, userName: alex.name });
+  const input = screen.find('.rc-comment-form input');
+  const submit = () => screen.find('.rc-comment-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  screen.type(input, 'Thanks, Alex!');
+  act(() => { submit(); submit(); });
+  expect(context.addComment.mock.calls).toEqual([['actual-session', alex.id]]);
+  expect([input.disabled, screen.button('Posting comment').disabled]).toEqual([true, true]);
   await act(async () => fail(new Error('Synthetic unavailable service')));
-  expect(container.querySelector('[role="alert"]').textContent).toContain('Your draft is still here');
-  expect(input.disabled).toBe(false);
-  expect(input.value).toBe('Thanks, Alex!');
+  expect(screen.text('[role="alert"]')).toBe('That comment wasn’t posted. Your text is still here.');
+  expect([input.disabled, input.value]).toEqual([false, 'Thanks, Alex!']);
   context.addComment.mockResolvedValueOnce(undefined);
-  await act(async () => Simulate.submit(form));
+  await act(async () => { submit(); });
   expect(context.addComment).toHaveBeenCalledTimes(2);
-  expect(container.querySelector('[role="alert"]')).toBeNull();
+  expect(screen.find('[role="alert"]')).toBeNull();
 });
 
-test('keeps group actions on the existing callbacks and confirms before leaving', () => {
-  context.selectedGroupId = 'actual-group';
-  context.getSelectedGroup.mockReturnValue({ id: 'actual-group', name: 'Dawn crew', memberIds: ['me', rower.id], inviteCode: 'CREW' });
-  context.isGroupAdmin.mockReturnValue(true);
-  context.setShowManageMembersModal = jest.fn();
-  context.handleLeaveGroup = jest.fn();
-  jest.spyOn(window, 'confirm').mockReturnValue(false);
+test('only an admin can delete a story, and only after confirming', () => {
   render();
-  const groupDetails = container.querySelector('.group-info-section');
-  expect(groupDetails.tagName).toBe('DETAILS');
-  expect(groupDetails.open).toBe(false);
-  groupDetails.open = true;
-  act(() => Simulate.click(button('Manage')));
-  expect(context.setShowManageMembersModal).toHaveBeenCalledWith(true);
-  act(() => Simulate.click(button('Leave')));
-  expect(context.handleLeaveGroup).not.toHaveBeenCalled();
-  window.confirm.mockReturnValue(true);
-  act(() => Simulate.click(button('Leave')));
-  expect(context.handleLeaveGroup).toHaveBeenCalledWith('actual-group');
-});
-
-test('puts real sessions before optional crew details and the guest prompt in reading order', () => {
-  context.currentUser = null;
+  expect(screen.buttons(/delete feed item/)).toHaveLength(0);
+  context.isAdmin = true;
+  const confirm = jest.spyOn(window, 'confirm').mockReturnValue(false);
   render();
-  const feed = container.querySelector('.activity-feed');
-  const goal = container.querySelector('.crew-pulse-panel');
-  const guest = container.querySelector('.guest-prompt');
-  expect(goal.open).toBe(false);
-  expect(feed.compareDocumentPosition(goal) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(feed.compareDocumentPosition(guest) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(container.querySelector('.crew-log-tools').compareDocumentPosition(feed) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect(container.querySelectorAll('article')).toHaveLength(1);
-  expect(context.toggleReaction).not.toHaveBeenCalled();
-  expect(context.addComment).not.toHaveBeenCalled();
+  screen.click('Admin: delete feed item');
+  expect(context.deleteActivity).not.toHaveBeenCalled();
+  confirm.mockReturnValue(true);
+  screen.click('Admin: delete feed item');
+  expect(context.deleteActivity).toHaveBeenCalledWith('actual-session', 'row');
 });

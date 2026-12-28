@@ -1,100 +1,39 @@
-import React from 'react';
-import Icon from './Icon';
+import React, { useEffect, useMemo } from 'react';
 import { useApp } from '../context/AppContext';
-import { formatMeters } from '../utils';
-import { MILESTONES, getMilestoneIndex } from '../constants';
-import confetti from 'canvas-confetti';
+import { getNextMilestone } from '../constants';
+import { cheerArrival } from '../utils/cheer';
+import { formatDistance, formatRemaining, plural } from '../utils/distance';
+import { getMilestoneLeg } from '../utils/milestoneLeg';
+import useDialog from '../utils/useDialog';
+import { CrewAvatar } from './Blade';
+import CrewBoat from './CrewBoat';
+import './MilestoneCelebration.css';
 
-function MilestoneCelebration() {
-  const {
-    showMilestoneCelebration, setShowMilestoneCelebration,
-    milestoneSegmentData,
-    totalMeters,
-  } = useApp();
+const place = milestone => milestone.checkpoint?.split(',')[0];
 
-  React.useEffect(() => {
-    if (showMilestoneCelebration) {
-      // Fire confetti on open
-      confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 }, colors: ['#00d4aa', '#ffd700', '#ff6b35'] });
-    }
-  }, [showMilestoneCelebration]);
+// Opens the moment the crew's shared total passes a mark, for everyone who has the app open.
+export default function MilestoneCelebration() {
+  const { recentMilestone: milestone, setRecentMilestone, entries, users, totalMeters } = useApp();
+  const leg = useMemo(() => milestone && getMilestoneLeg({ entries, users, milestone }), [milestone, entries, users]);
+  const next = getNextMilestone(totalMeters);
+  const close = () => setRecentMilestone(null);
+  const dialog = useDialog(Boolean(milestone), close);
 
-  if (!showMilestoneCelebration) return null;
+  useEffect(() => { if (milestone) cheerArrival(); }, [milestone]);
 
-  const milestone = showMilestoneCelebration;
-  const currentIdx = getMilestoneIndex(totalMeters);
-  const nextMilestone = MILESTONES[currentIdx] || null;
-
-  const handleDismiss = () => {
-    localStorage.setItem('rowcrew_lastSeenMilestone', getMilestoneIndex(totalMeters).toString());
-    setShowMilestoneCelebration(null);
-  };
-
-  return (
-    <div className="milestone-celebration-overlay" onClick={handleDismiss}>
-      <div className="milestone-celebration-card" onClick={(e) => e.stopPropagation()}>
-        <div className="milestone-celebration-header">
-          <span className="milestone-celebration-label">MILESTONE REACHED!</span>
-        </div>
-
-        <div className="milestone-celebration-icon">
-          <Icon name={milestone.emoji} size={56} />
-        </div>
-
-        <h2 className="milestone-celebration-title">{milestone.label}</h2>
-        <p className="milestone-celebration-comparison">{milestone.comparison}</p>
-
-        {milestone.checkpoint && (
-          <div className="milestone-celebration-checkpoint">
-            <Icon name="ui_pin" size={14} /> Now passing: {milestone.checkpoint}
-          </div>
-        )}
-
-        <div className="milestone-celebration-divider" />
-
-        {/* Segment stats */}
-        {milestoneSegmentData && (
-          <>
-            {milestoneSegmentData.duration && (
-              <p className="milestone-celebration-duration">
-                Took <strong>{milestoneSegmentData.duration}</strong> to row <strong>{formatMeters(milestoneSegmentData.segmentMeters)}</strong>
-              </p>
-            )}
-
-            {milestoneSegmentData.topRowers && milestoneSegmentData.topRowers.length > 0 && (
-              <div className="milestone-celebration-rowers">
-                <h4>Top Rowers This Segment</h4>
-                {milestoneSegmentData.topRowers.map((rower, i) => (
-                  <div key={rower.userId} className="milestone-rower-row">
-                    <span className="milestone-rower-rank">
-                      <Icon name={i === 0 ? 'ui_gold' : i === 1 ? 'ui_silver' : 'ui_bronze'} size={16} />
-                    </span>
-                    <span className="milestone-rower-name">{rower.name}</span>
-                    <span className="milestone-rower-meters">{formatMeters(rower.meters)}</span>
-                    <span className="milestone-rower-sessions">{rower.sessions} rows</span>
-                  </div>
-                ))}
-              </div>
-            )}
-          </>
-        )}
-
-        {/* Next milestone preview */}
-        {nextMilestone && (
-          <div className="milestone-celebration-next">
-            <span className="milestone-next-label">Next:</span>
-            <Icon name={nextMilestone.emoji} size={16} />
-            <span>{nextMilestone.label}</span>
-            <span className="milestone-next-distance">— {formatMeters(nextMilestone.meters - totalMeters)} to go</span>
-          </div>
-        )}
-
-        <button className="milestone-celebration-btn" onClick={handleDismiss}>
-          Continue Rowing <Icon name="ui_rowing" size={16} color="#fff" />
-        </button>
-      </div>
+  if (!milestone) return null;
+  return <div className="modal-overlay" onClick={close}>
+    <div className="modal rc-reached" ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="reached-title" onClick={event => event.stopPropagation()}>
+      <CrewBoat rowers={leg.rowers} label={`The boat, with ${plural(leg.rowers.length, 'rower')} who got it here`} />
+      <h2 id="reached-title">{place(milestone) ? `We reached ${place(milestone)}.` : `We rowed ${/^\d/.test(milestone.label) ? milestone.label : `a ${milestone.label.toLowerCase()}`}.`}</h2>
+      <p>{place(milestone) ? `${milestone.label}, rowed together. ` : ''}{milestone.comparison}</p>
+      {leg.rowers.length > 0 && <>
+        <h3>The last {formatDistance(leg.meters)}{leg.duration && ` took ${leg.duration}`}</h3>
+        <ol className="rc-reached-list">{leg.rowers.slice(0, 3).map(rower => <li key={rower.id}>
+          <CrewAvatar user={{ ...rower.user, id: rower.id }} size={38} /><span>{rower.user.name}</span><span><strong>{formatDistance(rower.meters)}</strong><small>{plural(rower.rows, 'row')}</small></span></li>)}</ol>
+      </>}
+      {next && <p className="rc-reached-next">Next: {place(next) || next.label}, {formatRemaining(next.meters - totalMeters)} to go.</p>}
+      <button type="button" className="rc-btn is-wide" onClick={close}>Keep rowing</button>
     </div>
-  );
+  </div>;
 }
-
-export default MilestoneCelebration;

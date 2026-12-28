@@ -1,10 +1,11 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
 import { ACHIEVEMENTS, getUserRank, getMachineName } from '../constants';
-import { formatMeters, formatTimeDisplay } from '../utils';
+import { formatTimeDisplay } from '../utils';
+import { formatDistance, formatExactMeters } from '../utils/distance';
 import Icon from './Icon';
 import BadgeArtwork from './BadgeArtwork';
-import AvatarOrPhoto from './Avatar';
+import { CrewAvatar } from './Blade';
 import { getMonthlyRewards } from '../utils/rowingGoals';
 import './UserProfileArtwork.css';
 
@@ -87,7 +88,7 @@ function UserProfileModal() {
             <>
               {/* Header */}
               <div className="profile-modal-header">
-                <AvatarOrPhoto user={user} size={64} className="profile-modal-avatar" />
+                <CrewAvatar user={user} size={72} />
                 <div className="profile-modal-info">
                   <h2 id="user-profile-title">{user.name || 'Crew member'}</h2>
                   {user.username && <span className="profile-modal-username">@{user.username}</span>}
@@ -104,16 +105,16 @@ function UserProfileModal() {
               {/* Main Stats */}
               <div className="profile-stats-grid">
                 <div className="profile-stat-box">
-                  <span className="profile-stat-value">{formatMeters(user.totalMeters)}</span>
-                  <span className="profile-stat-label">Total meters</span>
+                  <span className="profile-stat-value">{formatDistance(user.totalMeters)}</span>
+                  <span className="profile-stat-label">Total distance</span>
                 </div>
                 <div className="profile-stat-box">
                   <span className="profile-stat-value">{user.uploadCount || 0}</span>
                   <span className="profile-stat-label">Rows</span>
                 </div>
                 <div className="profile-stat-box highlight">
-                  <span className="profile-stat-value">{formatMeters(personalRecord)}</span>
-                  <span className="profile-stat-label"><Icon name="ui_trophy" size={14} /> Best row</span>
+                  <span className="profile-stat-value">{formatExactMeters(personalRecord)}</span>
+                  <span className="profile-stat-label"><Icon name="ui_trophy" size={14} /> Longest row</span>
                 </div>
                 <div className="profile-stat-box highlight">
                   <span className="profile-stat-value">{longestStreak}</span>
@@ -145,11 +146,11 @@ function UserProfileModal() {
               <div className="profile-secondary-stats">
                 <div className="profile-stat-row">
                   <span>Average row</span>
-                  <span>{formatMeters(avgPerUpload)}m</span>
+                  <span>{formatExactMeters(avgPerUpload)}</span>
                 </div>
                 <div className="profile-stat-row">
                   <span>Rows per week</span>
-                  <span>{weeklyAvg}x</span>
+                  <span>{weeklyAvg}</span>
                 </div>
                 <div className="profile-stat-row">
                   <span>Days rowed</span>
@@ -179,7 +180,7 @@ function UserProfileModal() {
                         <div
                           key={r.key}
                           className={`profile-reward-badge ${r.type === 'challenge' ? 'challenge' : ''}`}
-                          title={`${r.monthName} ${r.year} — ${r.label}`}
+                          title={`${r.label}, ${r.monthName} ${r.year}`}
                         >
                           <BadgeArtwork achievement={{ category: r.type === 'challenge' ? 'milestones' : 'calories' }} size={48} />
                           <span className="profile-reward-copy"><span className="profile-reward-label">{r.label}</span><span className="profile-reward-month">{r.monthName} {r.year}</span></span>

@@ -13,8 +13,6 @@ function ChallengeDetailModal() {
     timeTrialImage, setTimeTrialImage,
     handleSubmitTimeTrial, isSubmittingTimeTrial,
     groupError,
-    showSessionHistory, setShowSessionHistory,
-    getUserSessionHistory, handleDeleteEntry, deletingEntryId,
   } = useApp();
 
   return (
@@ -208,55 +206,6 @@ function ChallengeDetailModal() {
             >
               {isSubmittingTimeTrial ? 'Submitting...' : 'Submit Time'}
             </button>
-          </div>
-        </div>
-      )}
-
-      {/* Session History Modal */}
-      {showSessionHistory && currentUser && (
-        <div className="modal-overlay" onClick={() => setShowSessionHistory(false)}>
-          <div className="modal session-history-modal" onClick={(e) => e.stopPropagation()}>
-            <button className="modal-close" onClick={() => setShowSessionHistory(false)}>✕</button>
-
-            <h2><Icon name="ui_history" size={20} /> Session History</h2>
-
-            {(() => {
-              const sessions = getUserSessionHistory(currentUser.uid);
-
-              if (sessions.length === 0) {
-                return <div className="empty-state"><p>No sessions yet!</p></div>;
-              }
-
-              return (
-                <div className="session-list">
-                  {sessions.map((session, index) => {
-                    const date = new Date(session.date);
-                    return (
-                      <div key={session.id || index} className="session-item">
-                        <div className="session-date">
-                          <span className="session-day">{date.toLocaleDateString('en-US', { weekday: 'short' })}</span>
-                          <span className="session-full-date">{date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
-                        </div>
-                        <div className="session-meters">
-                          <span className="session-meters-value">{session.meters.toLocaleString()}m</span>
-                          {session.verificationStatus === 'verified' && <span className="session-verified"><Icon name="ui_check" size={14} /></span>}
-                          {session.verificationStatus === 'pending_review' && <span className="session-pending"><Icon name="ui_pending" size={14} /></span>}
-                          {(session.verificationStatus === 'unverified' || !session.verificationStatus) && <span className="session-unverified"><Icon name="ui_unverified" size={14} /></span>}
-                        </div>
-                        <button
-                          className="session-delete-btn"
-                          onClick={() => handleDeleteEntry(session.id, session.meters)}
-                          disabled={deletingEntryId === session.id}
-                          title="Delete entry"
-                        >
-                          {deletingEntryId === session.id ? '...' : '🗑️'}
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-              );
-            })()}
           </div>
         </div>
       )}

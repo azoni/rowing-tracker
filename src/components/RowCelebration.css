@@ -1,0 +1,10 @@
+.rc-saved { position: fixed; inset: 0; z-index: 200; display: grid; align-content: center; justify-items: center; gap: 6px; padding: 24px 0 48px; overflow: hidden; background: var(--bg-dark); text-align: center; cursor: pointer; }
+.rc-saved .rc-boat { max-width: 760px; margin-bottom: 22px; }
+.rc-saved-meters { margin: 0; font-family: var(--font-display); font-size: clamp(3.5rem, 19vw, 6.5rem); font-weight: 820; font-stretch: 70%; line-height: 1; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.rc-saved-line { min-height: 1.5em; margin: 0 0 14px; color: var(--text-secondary); font-size: 1.0625rem; }
+@media (prefers-reduced-motion: no-preference) {
+  /* Two strokes while the meters count up. */
+  .rc-saved .rc-boat-moving { animation-duration: 2200ms; }
+  .rc-saved .rc-oar { animation: rc-row 1000ms cubic-bezier(.45, .05, .4, 1) 2 both; }
+}
+@keyframes rc-row { 0%, 100% { transform: rotate(var(--reach)); } 45% { transform: rotate(var(--rest)); } }

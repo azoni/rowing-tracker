@@ -1,0 +1,5 @@
+.app .group-info-section { margin: 34px 0 0; border-block: 1px solid var(--border-color); }
+.crew-log-group-summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; padding: 16px 0; font-weight: 650; cursor: pointer; }
+.crew-log-group-summary > span { color: var(--text-secondary); font-weight: 400; }
+.app .group-info-section[open] > .group-header-card { margin-top: 8px; }
+.app .group-info-section .challenge-card { width: 100%; color: var(--text-primary); text-align: left; }

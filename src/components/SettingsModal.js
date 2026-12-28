@@ -1,331 +1,127 @@
 import React from 'react';
+import { doc, updateDoc } from 'firebase/firestore';
 import { useApp } from '../context/AppContext';
 import { db } from '../firebase';
-import { doc, updateDoc } from 'firebase/firestore';
 import { ROWING_MACHINES, getMachineName, normalizeMachineName, THEMES, THEME_LIST } from '../constants';
-import Icon from './Icon';
+import useDialog from '../utils/useDialog';
+import { getSummaryYear } from '../utils/yearSummary';
+import { CrewAvatar } from './Blade';
+import CrewIcon from './CrewIcons';
+import './SettingsModal.css';
 
-function SettingsModal() {
-  const {
-    showSettingsModal, setShowSettingsModal,
-    setShowAvatarBuilder,
-    userProfile, currentUser,
-    profilePicInputRef, handleProfilePicUpload, isUploadingPhoto,
-    newUsername, handleUsernameChange, usernameStatus,
-    currentTheme, setCurrentTheme,
-    setShowSessionHistory, setShowWrapped, setWrappedSlide,
-    setShowMonthlyRecap, setMonthlyRecapSlide,
-    getWrappedStats, handleSignOut,
-    setNewUsername, setUsernameStatus,
-  } = useApp();
+const USERNAME_HINTS = {
+  checking: 'Checking whether it’s free…',
+  available: 'It’s free.',
+  taken: 'Someone else has this one.',
+  invalid: 'At least 3 characters, please.',
+};
+const machines = popular => ROWING_MACHINES.filter(machine => Boolean(machine.popular) === popular && machine.id !== 'other')
+  .map(machine => <option key={machine.id} value={machine.id}>{machine.name}</option>);
 
-  if (!showSettingsModal) return null;
-
-  return (
-    <div className="modal-overlay" onClick={() => setShowSettingsModal(false)}>
-      <div className="modal settings-modal" onClick={(e) => e.stopPropagation()}>
-        <button className="modal-close" onClick={() => setShowSettingsModal(false)}>✕</button>
-        <h2>Settings</h2>
-
-        {userProfile && (
-          <>
-            {/* Profile Picture */}
-            <div className="settings-section">
-              <h3>Profile Picture</h3>
-              <div className="settings-photo-section">
-                <div className="settings-photo-preview">
-                  {userProfile.photoURL ? (
-                    <img src={userProfile.photoURL} alt="" />
-                  ) : (
-                    <div className="settings-photo-placeholder">
-                      {userProfile.name?.charAt(0)?.toUpperCase() || '?'}
-                    </div>
-                  )}
-                </div>
-                <label className="settings-photo-upload">
-                  <input
-                    ref={profilePicInputRef}
-                    type="file"
-                    accept="image/*"
-                    onChange={handleProfilePicUpload}
-                    disabled={isUploadingPhoto}
-                  />
-                  {isUploadingPhoto ? 'Uploading...' : 'Change Photo'}
-                </label>
-                <button
-                  className="settings-avatar-btn"
-                  onClick={() => { setShowAvatarBuilder(true); setShowSettingsModal(false); }}
-                >
-                  <Icon name="ui_user" size={16} /> Create Avatar
-                </button>
-              </div>
-            </div>
-
-            {/* Account Info */}
-            <div className="settings-section">
-              <h3>Account</h3>
-              <div className="settings-info-row">
-                <span>Name</span>
-                <span>{userProfile.name}</span>
-              </div>
-              <div className="settings-info-row">
-                <span>Username</span>
-                <span className="settings-username">@{userProfile.username || 'not set'}</span>
-              </div>
-            </div>
-
-            {/* Change Username */}
-            <div className="settings-section">
-              <h3>Change Username</h3>
-              <div className="username-change-form">
-                <div className="username-input-wrapper">
-                  <span className="username-prefix">@</span>
-                  <input
-                    type="text"
-                    placeholder={userProfile.username || 'new_username'}
-                    value={newUsername}
-                    onChange={(e) => handleUsernameChange(e.target.value)}
-                    className="username-input"
-                    maxLength={20}
-                  />
-                  <span className="username-status">
-                    {usernameStatus === 'checking' && <Icon name="ui_pending" size={14} />}
-                    {usernameStatus === 'available' && <Icon name="ui_check" size={14} />}
-                    {usernameStatus === 'taken' && <Icon name="ui_unverified" size={14} />}
-                    {usernameStatus === 'invalid' && <Icon name="ui_warning" size={14} />}
-                  </span>
-                </div>
-                <button
-                  className="username-save-btn"
-                  onClick={async () => {
-                    if (usernameStatus !== 'available' || !newUsername) return;
-                    try {
-                      await updateDoc(doc(db, 'users', currentUser.uid), {
-                        username: newUsername.toLowerCase()
-                      });
-                      setNewUsername('');
-                      setUsernameStatus(null);
-                    } catch (error) {
-                      console.error('Error updating username:', error);
-                    }
-                  }}
-                  disabled={usernameStatus !== 'available'}
-                >
-                  Save
-                </button>
-              </div>
-              <small className="username-hint">
-                {!usernameStatus && 'Enter a new username (3-20 chars, a-z, 0-9, _)'}
-                {usernameStatus === 'checking' && 'Checking availability...'}
-                {usernameStatus === 'available' && 'Username is available!'}
-                {usernameStatus === 'taken' && 'Username is already taken'}
-                {usernameStatus === 'invalid' && 'Invalid format'}
-              </small>
-            </div>
-
-            {/* Default Rowing Machine */}
-            <div className="settings-section">
-              <h3><Icon name="ui_rowing" size={16} /> My Rower</h3>
-              <p className="settings-section-desc">Set your default machine to help our AI learn</p>
-              <div className="rower-select-wrapper">
-                <select
-                  className="rower-select"
-                  value={userProfile.defaultMachine || ''}
-                  onChange={async (e) => {
-                    const newMachine = e.target.value;
-                    try {
-                      await updateDoc(doc(db, 'users', currentUser.uid), {
-                        defaultMachine: newMachine,
-                        customMachineName: newMachine === 'other' ? userProfile.customMachineName : null
-                      });
-                    } catch (error) {
-                      console.error('Error updating default machine:', error);
-                    }
-                  }}
-                >
-                  <option value="">Select your machine...</option>
-                  <optgroup label="Popular">
-                    {ROWING_MACHINES.filter(m => m.popular && m.id !== 'other').map(machine => (
-                      <option key={machine.id} value={machine.id}>{machine.name}</option>
-                    ))}
-                  </optgroup>
-                  <optgroup label="Other Machines">
-                    {ROWING_MACHINES.filter(m => !m.popular && m.id !== 'other').map(machine => (
-                      <option key={machine.id} value={machine.id}>{machine.name}</option>
-                    ))}
-                  </optgroup>
-                  <option value="other">Other / Custom...</option>
-                </select>
-              </div>
-
-              {/* Custom machine name input */}
-              {userProfile.defaultMachine === 'other' && (
-                <div className="custom-machine-input">
-                  <input
-                    type="text"
-                    placeholder="Enter your machine name..."
-                    value={userProfile.customMachineName || ''}
-                    onChange={async (e) => {
-                      const inputValue = e.target.value;
-                      try {
-                        await updateDoc(doc(db, 'users', currentUser.uid), {
-                          customMachineName: inputValue
-                        });
-                      } catch (error) {
-                        console.error('Error updating custom machine name:', error);
-                      }
-                    }}
-                    maxLength={50}
-                  />
-                  {/* Smart suggestion if input matches a known machine */}
-                  {userProfile.customMachineName && (() => {
-                    const matchedId = normalizeMachineName(userProfile.customMachineName);
-                    if (matchedId && matchedId !== 'other') {
-                      const matchedMachine = ROWING_MACHINES.find(m => m.id === matchedId);
-                      return (
-                        <div className="machine-suggestion">
-                          <span>Did you mean <strong>{matchedMachine?.name}</strong>?</span>
-                          <button
-                            type="button"
-                            onClick={async () => {
-                              try {
-                                await updateDoc(doc(db, 'users', currentUser.uid), {
-                                  defaultMachine: matchedId,
-                                  customMachineName: null
-                                });
-                              } catch (error) {
-                                console.error('Error updating machine:', error);
-                              }
-                            }}
-                          >
-                            Use {matchedMachine?.name}
-                          </button>
-                        </div>
-                      );
-                    }
-                    return null;
-                  })()}
-                  <small>e.g., "Planet Fitness Rower", "Hotel Gym LifeSpan"</small>
-                </div>
-              )}
-
-              {userProfile.defaultMachine && (
-                <div className="rower-current">
-                  ✓ Default: <strong>{getMachineName(userProfile.defaultMachine, userProfile.customMachineName)}</strong>
-                </div>
-              )}
-
-              {/* Show last used machine if no default set */}
-              {!userProfile.defaultMachine && userProfile.lastUsedMachine && (
-                <div className="rower-last-used">
-                  <div className="rower-last-used-info">
-                    <span>Last used: <strong>{getMachineName(userProfile.lastUsedMachine, userProfile.lastUsedMachineCustomName)}</strong></span>
-                  </div>
-                  <button
-                    className="rower-make-default-btn"
-                    onClick={async () => {
-                      try {
-                        await updateDoc(doc(db, 'users', currentUser.uid), {
-                          defaultMachine: userProfile.lastUsedMachine,
-                          customMachineName: userProfile.lastUsedMachineCustomName || null
-                        });
-                      } catch (error) {
-                        console.error('Error setting default machine:', error);
-                      }
-                    }}
-                  >
-                    Make Default
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {/* Theme Selector */}
-            <div className="settings-section">
-              <h3><Icon name="ui_settings" size={16} /> Theme</h3>
-              <div className="theme-selector">
-                {THEME_LIST.map((theme) => (
-                  <button
-                    key={theme.id}
-                    className={`theme-option ${currentTheme === theme.id ? 'active' : ''}`}
-                    onClick={() => setCurrentTheme(theme.id)}
-                    data-theme-preview={theme.id}
-                  >
-                    <span className="theme-emoji"><Icon name={theme.emoji} size={20} /></span>
-                    <span className="theme-name">{theme.name}</span>
-                    {currentTheme === theme.id && <span className="theme-check">✓</span>}
-                  </button>
-                ))}
-              </div>
-              <p className="settings-section-desc">{THEMES[currentTheme]?.description}</p>
-            </div>
-
-            {/* Session History Button */}
-            <div className="settings-section">
-              <h3>History</h3>
-              <button
-                className="settings-history-btn"
-                onClick={() => { setShowSessionHistory(true); setShowSettingsModal(false); }}
-              >
-                <Icon name="ui_history" size={16} /> View Session History
-              </button>
-            </div>
-
-            {/* 2025 Wrapped */}
-            {getWrappedStats(currentUser?.uid) && (
-              <div className="settings-section">
-                <h3>Year in Review</h3>
-                <button
-                  className="settings-wrapped-btn"
-                  onClick={() => { setShowWrapped(true); setShowSettingsModal(false); setWrappedSlide(0); }}
-                >
-                  <Icon name="ui_gift" size={16} /> View 2025 Wrapped
-                </button>
-              </div>
-            )}
-
-            {/* Monthly Recap */}
-            <div className="settings-section">
-              <h3>Monthly Recap</h3>
-              <button
-                className="settings-wrapped-btn"
-                onClick={() => { setShowMonthlyRecap(true); setShowSettingsModal(false); setMonthlyRecapSlide(0); }}
-              >
-                <Icon name="ui_calendar" size={16} /> View Last Month's Recap
-              </button>
-            </div>
-
-            {/* App Sync */}
-            <div className="settings-section">
-              <h3>App Sync</h3>
-              <label className="settings-toggle-row">
-                <span className="settings-toggle-label">
-                  <Icon name="ui_bolt" size={16} /> Sync rows to BenchOnly
-                </span>
-                <input
-                  type="checkbox"
-                  checked={userProfile?.syncToBenchOnly || false}
-                  onChange={async (e) => {
-                    try {
-                      await updateDoc(doc(db, 'users', currentUser.uid), { syncToBenchOnly: e.target.checked });
-                    } catch (err) {
-                      console.error('Sync toggle error:', err);
-                    }
-                  }}
-                />
-              </label>
-              <p className="settings-hint">Automatically log rowing sessions as cardio on BenchOnly (uses your Google email to match accounts)</p>
-            </div>
-
-            {/* Sign Out */}
-            <button className="settings-signout-btn" onClick={() => { handleSignOut(); setShowSettingsModal(false); }}>
-              Sign Out
-            </button>
-          </>
-        )}
-      </div>
-    </div>
-  );
+function MyRower({ profile, onChange }) {
+  const { defaultMachine, customMachineName, lastUsedMachine, lastUsedMachineCustomName } = profile;
+  const known = defaultMachine === 'other' && customMachineName ? normalizeMachineName(customMachineName) : null;
+  const suggestion = known && known !== 'other' ? ROWING_MACHINES.find(machine => machine.id === known) : null;
+  return <section>
+    <h3>My rower</h3>
+    <p>The machine you usually row on. It helps our AI read your photos.</p>
+    <select aria-label="The machine you usually row on" value={defaultMachine || ''}
+      onChange={event => onChange({ defaultMachine: event.target.value, customMachineName: event.target.value === 'other' ? customMachineName || null : null })}>
+      <option value="">Choose your machine</option>
+      <optgroup label="Popular">{machines(true)}</optgroup>
+      <optgroup label="More machines">{machines(false)}</optgroup>
+      <option value="other">Another machine</option>
+    </select>
+    {defaultMachine === 'other' && <>
+      <input type="text" aria-label="Name of your machine" placeholder="For example: Planet Fitness rower" maxLength={50} value={customMachineName || ''}
+        onChange={event => onChange({ customMachineName: event.target.value })} />
+      {suggestion && <p className="rc-settings-line">Did you mean {suggestion.name}? <button type="button" className="rc-link"
+        onClick={() => onChange({ defaultMachine: suggestion.id, customMachineName: null })}>Use {suggestion.name}</button></p>}
+    </>}
+    {!defaultMachine && lastUsedMachine && <p className="rc-settings-line">Last time you used {getMachineName(lastUsedMachine, lastUsedMachineCustomName)}. <button type="button" className="rc-link"
+      onClick={() => onChange({ defaultMachine: lastUsedMachine, customMachineName: lastUsedMachineCustomName || null })}>Use it from now on</button></p>}
+  </section>;
 }
 
-export default SettingsModal;
+export default function SettingsModal() {
+  const { showSettingsModal, setShowSettingsModal, setShowAvatarBuilder, userProfile, currentUser, profilePicInputRef, handleProfilePicUpload, isUploadingPhoto,
+    newUsername, handleUsernameChange, usernameStatus, currentTheme, setCurrentTheme, setShowSessionHistory, setShowWrapped, setWrappedSlide,
+    setShowMonthlyRecap, setMonthlyRecapSlide, handleSignOut, showToast } = useApp();
+  const close = () => setShowSettingsModal(false);
+  const dialog = useDialog(showSettingsModal, close);
+  if (!showSettingsModal) return null;
+
+  const goTo = open => () => { open(); close(); };
+  const save = async change => {
+    try { await updateDoc(doc(db, 'users', currentUser.uid), change); return true; } catch (error) {
+      console.error('Error saving settings:', error);
+      showToast('That didn’t save. Please try again.');
+      return false;
+    }
+  };
+  const saveUsername = async event => {
+    event.preventDefault();
+    if (usernameStatus !== 'available' || !newUsername) return;
+    if (await save({ username: newUsername.toLowerCase() })) { handleUsernameChange(''); showToast('Username saved.', 'success', 2500); }
+  };
+
+  return <div className="modal-overlay" onClick={close}>
+    <div className="modal rc-settings" ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-labelledby="settings-title" onClick={event => event.stopPropagation()}>
+      <button type="button" className="modal-close" aria-label="Close settings" onClick={close}>✕</button>
+      <h2 id="settings-title">Profile and settings</h2>
+      {userProfile && <>
+        <section className="rc-settings-you">
+          <CrewAvatar user={{ ...userProfile, id: currentUser.uid }} size={76} />
+          <div><strong>{userProfile.name}</strong><span>{userProfile.username ? `@${userProfile.username}` : 'No username yet'}</span></div>
+          <div className="rc-settings-actions">
+            <label className={`rc-btn is-small is-quiet${isUploadingPhoto ? ' is-busy' : ''}`}>
+              <input ref={profilePicInputRef} className="rc-sr" type="file" accept="image/*" onChange={handleProfilePicUpload} disabled={isUploadingPhoto} />
+              {isUploadingPhoto ? 'Uploading…' : 'Change photo'}</label>
+            <button type="button" className="rc-btn is-small is-quiet" onClick={goTo(() => setShowAvatarBuilder(true))}>Draw an avatar</button>
+          </div>
+        </section>
+
+        <section>
+          <h3 id="username-title">Username</h3>
+          <form className="rc-settings-username" onSubmit={saveUsername}>
+            <span aria-hidden="true">@</span>
+            <input type="text" aria-labelledby="username-title" aria-describedby="username-hint" autoCapitalize="none" autoComplete="off" spellCheck="false" maxLength={20}
+              placeholder={userProfile.username || 'username'} value={newUsername} onChange={event => handleUsernameChange(event.target.value)} />
+            <button type="submit" className="rc-btn is-small" disabled={usernameStatus !== 'available'}>Save</button>
+          </form>
+          <p id="username-hint" role="status">{USERNAME_HINTS[usernameStatus] || '3 to 20 characters: letters, numbers and _'}</p>
+        </section>
+
+        <MyRower profile={userProfile} onChange={save} />
+
+        <section>
+          <h3 id="theme-title">Colors</h3>
+          <div className="rc-settings-themes" role="group" aria-labelledby="theme-title">{THEME_LIST.map(theme => (
+            <button key={theme.id} type="button" aria-pressed={currentTheme === theme.id} onClick={() => setCurrentTheme(theme.id)}>
+              <span aria-hidden="true" style={{ background: theme.colors.bgDark }}><i style={{ background: theme.colors.bgCardHover }} /><i style={{ background: theme.colors.accentPrimary }} /></span>
+              {theme.name}{currentTheme === theme.id && <CrewIcon name="check" size={17} />}
+            </button>))}</div>
+          <p>{THEMES[currentTheme]?.description}</p>
+        </section>
+
+        <section>
+          <h3>Look back</h3>
+          <ul className="rc-settings-links">
+            <li><button type="button" onClick={goTo(() => setShowSessionHistory(true))}>Your logbook</button></li>
+            <li><button type="button" onClick={goTo(() => { setShowMonthlyRecap(true); setMonthlyRecapSlide(0); })}>Last month in rowing</button></li>
+            <li><button type="button" onClick={goTo(() => { setShowWrapped(true); setWrappedSlide(0); })}>Your {getSummaryYear()} in rowing</button></li>
+          </ul>
+        </section>
+
+        <section>
+          <h3>Connected apps</h3>
+          <label className="rc-settings-switch"><span>Send my rows to BenchOnly</span>
+            <input type="checkbox" role="switch" checked={userProfile.syncToBenchOnly || false} onChange={event => save({ syncToBenchOnly: event.target.checked })} /></label>
+          <p>New rows are added there as cardio. Your Google e-mail address links the two accounts.</p>
+        </section>
+
+        <button type="button" className="rc-link rc-settings-out" onClick={goTo(handleSignOut)}>Sign out</button>
+      </>}
+    </div>
+  </div>;
+}

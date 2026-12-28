@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   HEAD_SHAPES, HAIR_STYLES, HAIR_COLORS, SKIN_COLORS,
   EYE_STYLES, MOUTH_STYLES, ACCESSORIES, OUTFIT_STYLES,
@@ -69,14 +69,15 @@ function Avatar({ config, size = 40, showBody = false, className = '' }) {
   );
 }
 
-// Wrapper that falls back to photo/letter if no avatar config
+// Wrapper that falls back to photo/letter if no avatar config. A photo that can't be loaded gives way to the letter.
 function AvatarOrPhoto({ user, size = 40, showBody = false, className = '' }) {
+  const [brokenPhoto, setBrokenPhoto] = useState(null);
   if (user?.avatar && user.avatar.head) {
     return <Avatar config={user.avatar} size={size} showBody={showBody} className={className} />;
   }
 
-  if (user?.photoURL) {
-    return <img src={user.photoURL} alt="" className={className} style={{ width: size, height: size, borderRadius: '50%', objectFit: 'cover' }} />;
+  if (user?.photoURL && user.photoURL !== brokenPhoto) {
+    return <img src={user.photoURL} alt="" referrerPolicy="no-referrer" onError={() => setBrokenPhoto(user.photoURL)} className={className} style={{ width: size, height: size, borderRadius: '50%', objectFit: 'cover' }} />;
   }
 
   // No avatar or photo: the member's initial on their blade colour.
@@ -88,7 +89,7 @@ function AvatarOrPhoto({ user, size = 40, showBody = false, className = '' }) {
         width: size, height: size, borderRadius: '50%',
         background: getCrewColor(user),
         display: 'flex', alignItems: 'center', justifyContent: 'center',
-        fontWeight: 700, color: 'var(--crew-ink, #0A1C22)', fontSize: size * 0.4,
+        fontWeight: 700, color: 'var(--crew-ink, #0B2530)', fontSize: size * 0.4,
       }}
     >
       {user?.name?.charAt(0)?.toUpperCase() || '?'}

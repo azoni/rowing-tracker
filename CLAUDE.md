@@ -12,7 +12,8 @@
 
 - Use `scripts/preview/README.md` for the synthetic component preview. It mounts real UI with in-memory members and workouts; do not use production accounts to manufacture screenshots.
 - Run `CI=true npm test -- --watchAll=false --runInBand` for changes to eligibility, leaderboards, achievements, or interaction state. Run the CI build before committing as above.
-- Keep new feature styles beside their components. `CrewExperience.css` owns the shared frame; theme colors stay in `constants/themes.js` and CSS variables.
+- Read `docs/clear-crew.md` before changing a screen: each tab answers one question. Keep new feature styles beside their components, with class names that start with `rc-`. `src/styles/rowcrew-design.css` loads last and holds shared buttons, links and fields; theme colors stay in `constants/themes.js` and CSS variables.
+- Write distances with `utils/distance.js`: rowed meters are never rounded up, remaining meters never down. Windows use `utils/useDialog.js` for focus and Escape. Component tests use `src/testing/screen.js`.
 - Dashboard and leaderboard weeks start Monday in the viewer's local timezone. Rolling analytics windows are labeled separately. Preserve explicit units, missing-time coverage, and the text/table alternatives to charts.
 - Read-only totals, ranks and newly computed achievements use eligible workout entries. Preserve stored badge unlocks. Do not silently rewrite historical profile counters or badge dates during a visual task.
 - The world journey uses `leaderboardStats.globalSummary`, independent of group selection. Member/profile/map display uses `metricUsers`; never write those presentation profiles back to Firestore.
@@ -24,7 +25,7 @@
 
 ## Tech Stack
 
-- **Frontend**: React (CRA), single `App.css`, components in `src/components/`
+- **Frontend**: React (CRA), components with their own CSS in `src/components/`, older shared styles in `App.css`
 - **State**: All state in `App.js` via `AppContext` provider — no Redux/Zustand
 - **Backend**: Firebase (Firestore, Cloud Functions, Storage, Auth)
 - **Hosting**: Netlify (auto-deploys from main)
@@ -47,4 +48,5 @@
 - **Firestore composite indexes**: `where()` + `orderBy()` on different fields needs an index in `firestore.indexes.json`. Deploy with `firebase deploy --only firestore:indexes`.
 - **Storage rules**: Require `contentType` to match `image/*` and `auth.uid == userId` in path. Path is `row-images/{userId}/{entryId}.jpg`.
 - **Holiday themes**: Auto-activate by date in `getActiveHoliday()`. Dynamic holidays (Easter, Thanksgiving) computed per year.
-- **Monthly throwdowns** (participation goals) and **monthly challenges** (competitive top-3) are defined in `HomeTab.js`. Admin panel mirrors them in `AdminPanel.js`.
+- **Monthly throwdowns** (participation goals) and **monthly challenges** (competitive top-3) are defined in `src/constants/monthly.js`. Home, the month recap and the admin panel all read them from there.
+- **Database rules**: `firebase emulators:exec --only firestore --project demo-rowcrew "node scripts/rules/check.cjs"` tests `firestore.rules` on this machine only. Deploy them with `firebase deploy --only firestore:rules`; Netlify doesn't.

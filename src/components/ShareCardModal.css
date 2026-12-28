@@ -1,0 +1,4 @@
+.modal.rc-share { max-width: 430px; }
+.rc-share h2 { margin-bottom: 18px; text-align: left; }
+.rc-share-actions { display: flex; gap: 10px; margin-top: 18px; }
+.rc-share-actions .rc-btn:last-child { flex: 1; }

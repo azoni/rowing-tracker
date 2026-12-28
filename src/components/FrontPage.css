@@ -1,0 +1,34 @@
+.rc-front { display: grid; grid-template-columns: minmax(0, 1fr); gap: 56px; padding-top: 12px; }
+.rc-front h2 { font-size: clamp(2.1rem, 9.2vw, 4rem); }
+.rc-front h3 { margin: 0 0 6px; font-size: 1.375rem; font-weight: 720; letter-spacing: -.018em; line-height: 1.25; }
+.rc-front p { max-width: 60ch; line-height: 1.55; }
+.rc-front-lead { display: grid; gap: 30px; }
+.rc-front-lead h2 + p { margin-top: 18px; font-size: 1.0625rem; color: var(--text-secondary); }
+.rc-front-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px; }
+.rc-front .rc-fine { margin-top: 12px; }
+.rc-front-map { display: grid; gap: 14px; min-width: 0; }
+.rc-map { display: block; width: 100%; height: auto; overflow: hidden; border-radius: 16px; }
+.rc-map-land { fill: color-mix(in srgb, var(--text-primary) 15%, var(--bg-dark)); }
+.rc-map-route { fill: none; stroke: color-mix(in srgb, var(--text-primary) 62%, transparent); stroke-width: 1.3; stroke-dasharray: 2 5; stroke-linecap: round; }
+.rc-map-rowed { fill: none; stroke: var(--rc-cedar); stroke-width: 4; stroke-linecap: round; }
+.rc-map-stop { fill: var(--text-primary); }
+.rc-map-boat { fill: var(--rc-cedar); stroke: var(--bg-dark); stroke-width: 5; }
+.rc-steps { display: grid; gap: 20px; margin: 18px 0 0; padding: 0; list-style: none; counter-reset: step; }
+.rc-steps li { display: grid; grid-template-columns: 34px minmax(0, 1fr); counter-increment: step; }
+.rc-steps li::before { content: counter(step); grid-row: span 2; font-family: var(--font-display); font-size: 1.625rem; font-weight: 760; font-stretch: 78%; line-height: 1.1; color: var(--text-secondary); }
+.rc-steps strong { font-size: 1.0625rem; font-weight: 700; }
+.rc-steps p, .rc-front-week p, .rc-front-badges p { margin: 2px 0 0; color: var(--text-secondary); }
+.rc-front-week { display: grid; gap: 20px; }
+.rc-front-badges { display: grid; gap: 18px; }
+.rc-medals { display: grid; grid-template-columns: repeat(4, minmax(0, 92px)); justify-content: space-between; gap: 8px; max-width: 420px; }
+.rc-medals .badge-artwork { width: 100% !important; height: auto !important; aspect-ratio: 1; }
+.rc-front-end { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; padding: 26px 0 10px; border-top: 1px solid var(--border-color); }
+.rc-front-end p { margin: 0; font-size: 1.375rem; font-weight: 720; letter-spacing: -.018em; }
+@media (min-width: 760px) { .rc-steps { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 36px; } }
+@media (min-width: 1024px) {
+  .rc-front { gap: 88px; padding-top: 26px; }
+  .rc-front-lead { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 64px; align-items: center; }
+  .rc-front h2 { font-size: 3.375rem; }
+  .rc-front-week, .rc-front-badges { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 64px; align-items: center; }
+  .rc-front-badges .rc-medals { order: 1; }
+}

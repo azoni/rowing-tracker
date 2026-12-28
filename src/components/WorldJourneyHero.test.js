@@ -1,120 +1,80 @@
-import React, { act } from 'react';
-import { createRoot } from 'react-dom/client';
+import React from 'react';
 import { WORLD_METERS } from '../constants/crewJourney';
+import { createScreen } from '../testing/screen';
 import { getCrewJourney } from '../utils/crewJourney';
 import WorldJourneyHero from './WorldJourneyHero';
 
-let container, root;
-beforeEach(() => {
-  global.IS_REACT_ACT_ENVIRONMENT = true;
-  container = document.createElement('div');
-  document.body.appendChild(container);
-  root = createRoot(container);
-});
-afterEach(() => {
-  act(() => root.unmount());
-  container.remove();
-});
-const render = (totalMeters, onOpen = jest.fn()) => act(() => root.render(<WorldJourneyHero totalMeters={totalMeters} onOpen={onOpen} />));
-const progress = () => container.querySelector('[role="progressbar"]');
+let screen;
+beforeEach(() => { screen = createScreen(); });
+afterEach(() => screen.remove());
+const render = (totalMeters, extra = {}) => screen.render(<WorldJourneyHero totalMeters={totalMeters} onOpen={jest.fn()} {...extra} />);
+const headline = () => screen.text('h2');
+const leg = () => screen.find('[role="progressbar"]');
+const rower = (id, name) => ({ id, user: { id, name } });
 
-test('crew distance, world percentage and destination agree with the full map', () => {
+test('the headline, the leg and the share of the world agree with the full map', () => {
   render(675000);
   const journey = getCrewJourney(675000);
-  expect(container.querySelector('.world-journey-distance strong').textContent).toBe('675');
-  expect(container.textContent).toContain('40,075 km goal');
-  expect(container.querySelector('h2').textContent).toBe('Around the world');
-  expect(container.textContent).toContain('1.68% of the world');
-  expect(Number(progress().getAttribute('aria-valuenow'))).toBe(journey.progressPct);
-  expect(container.querySelector('.world-journey-destination').textContent).toContain('San Francisco325 km to go');
-  expect(container.querySelector('.world-journey-destination').textContent).toContain('Next: San Francisco');
-  expect(container.textContent).not.toContain('Next crew milestone');
+  expect(headline()).toBe('We’ve rowed 675 km. San Francisco is 325 km ahead.');
+  expect(screen.text('.rc-leg')).toBe('PortlandSan Francisco');
+  expect(leg().getAttribute('aria-label')).toBe('From Portland to San Francisco');
+  expect(Number(leg().getAttribute('aria-valuenow'))).toBe(Math.floor(journey.legProgress * 100));
+  expect(leg().getAttribute('aria-valuetext')).toMatch(/^325\skm to go$/);
+  expect(parseFloat(leg().firstElementChild.style.width)).toBeCloseTo(journey.legProgress * 100);
+  expect(screen.text('.rc-journey-world')).toBe('1.7% of the way around the world, 40,075 km in all.');
 });
 
-test('a crew starting at 29 kilometers sees 0.07 percent, with a proportionate progress bar', () => {
-  render(29000);
-  expect(container.textContent).toContain('0.07% of the world');
-  expect(container.querySelector('.world-journey-distance strong').textContent).toBe('29');
-  expect(parseFloat(progress().firstElementChild.style.width)).toBeCloseTo(29000 / WORLD_METERS * 100);
+test('a small start is more than nothing, and a last meter is not an arrival', () => {
   render(100);
-  expect(container.textContent).toContain('<0.01% of the world');
-  expect(progress().getAttribute('aria-valuetext')).toContain('less than 0.01 percent');
+  expect(headline()).toBe('We’ve rowed 100 m. Portland is 350 km ahead.');
+  expect(screen.text()).toContain('Less than 0.1% of the way around the world');
+  render(999999.5);
+  expect(headline()).toBe('We’ve rowed 999 km. San Francisco is 1 m ahead.');
+  render(WORLD_METERS - 1);
+  expect(headline()).toBe('We’ve rowed 40,074 km. Seattle is 1 m ahead.');
+  expect(screen.text()).toContain('More than 99.9% of the way around the world');
 });
 
-test('invalid totals start at zero, and a last-meter gap never claims completion', () => {
+test('totals that make no sense start in Seattle', () => {
   [undefined, null, NaN, Infinity, -500].forEach(total => {
     render(total);
-    expect(container.querySelector('.world-journey-distance strong').textContent).toBe('0');
-    expect(container.textContent).toContain('0.00% of the world');
-    expect(container.querySelector('.world-journey-destination').textContent).toContain('Portland350 km to go');
-    expect(container.textContent).not.toMatch(/NaN|Infinity|complete/);
+    expect(headline()).toBe('The boat is in Seattle. Portland is 350 km ahead.');
+    expect(screen.text('.rc-journey-world')).toBe('It’s 40,075 km around the world and back to Seattle.');
+    expect(leg().getAttribute('aria-valuenow')).toBe('0');
+    expect(screen.text()).not.toMatch(/NaN|Infinity/);
   });
-  render(WORLD_METERS - 1);
-  expect(container.textContent).toContain('>99.99% of the world');
-  expect(container.querySelector('.world-journey-distance strong').textContent).toBe('40,074.999');
-  expect(container.querySelector('.world-journey-destination').textContent).toContain('0.001 km to go');
-  expect(container.textContent).not.toContain('World tour complete');
 });
 
-test('a completed world tour retains extra distance while capping progress', () => {
+test('a finished world tour keeps its extra distance and has no next leg', () => {
   render(WORLD_METERS + 125000);
-  expect(container.querySelector('.world-journey-distance strong').textContent).toBe('40,200');
-  expect(progress().getAttribute('aria-valuenow')).toBe('100');
-  expect(progress().firstElementChild.style.width).toBe('100%');
-  expect(container.textContent).toContain('World tour complete');
-  expect(container.textContent).toContain('Home in Seattle');
-  expect(container.querySelector('.world-journey-milestone')).toBeNull();
+  expect(headline()).toBe('We’ve rowed 40,200 km. That’s all the way around the world, and home to Seattle.');
+  expect(leg()).toBeNull();
+  expect(screen.text('.rc-journey-world')).toContain('100.0% of the way');
 });
 
-test('live destination crossings update immediately and map opens only on the native button', () => {
-  const open = jest.fn();
-  render(999999, open);
-  expect(container.querySelector('.world-journey-destination').textContent).toContain('San Francisco');
-  render(1000000, open);
-  expect(container.querySelector('.world-journey-destination').textContent).toContain('Los Angeles500 km to go');
-  expect(open).not.toHaveBeenCalled();
-  const button = container.querySelector('button');
-  expect(button.textContent).toBe('Explore map');
-  button.focus();
-  expect(document.activeElement).toBe(button);
-  act(() => button.click());
-  expect(open).toHaveBeenCalledTimes(1);
+test('reaching a port moves on to the next one, and only the button opens the map', () => {
+  const onOpen = jest.fn();
+  render(999999, { onOpen });
+  expect(headline()).toContain('San Francisco is 1 m ahead.');
+  render(1000000, { onOpen });
+  expect(headline()).toBe('We’ve rowed 1,000 km. Los Angeles is 500 km ahead.');
+  expect(onOpen).not.toHaveBeenCalled();
+  screen.click('Open the map');
+  expect(onOpen).toHaveBeenCalledTimes(1);
 });
 
-test('the lane is decorative: the shell sits at leg progress between the two ports, outside the accessibility tree', () => {
-  const open = jest.fn();
-  render(29000, open);
-  const art = container.querySelector('.world-journey-art');
-  expect(art.getAttribute('aria-hidden')).toBe('true');
-  expect(container.querySelector('img')).toBeNull();
-  expect(parseFloat(art.style.getPropertyValue('--leg'))).toBeCloseTo(getCrewJourney(29000).legProgress * 100);
-  expect(container.querySelector('.world-journey-port.is-from').textContent).toBe('Seattle');
-  expect(container.querySelector('.world-journey-port.is-to').textContent).toBe('Portland');
-  expect(progress().getAttribute('aria-valuetext')).toContain('29 kilometers rowed together');
-  act(() => container.querySelector('button').click());
-  expect(open).toHaveBeenCalledTimes(1);
-  render(-500, open);
-  expect(container.querySelector('.world-journey-art').style.getPropertyValue('--leg')).toBe('0%');
-});
-
-test('who moved the boat gives five rowers their blade colour and sums the rest of the crew', () => {
-  const crew = ['Alex Morgan', 'Sam Rivera', 'Jordan Lee', 'Priya Shah', 'Kim Ode', 'Lee Park', 'Ana Ruiz']
-    .map((name, index) => ({ id: 'rower-' + index, name, meters: 7000 - index * 1000, color: '#59D2A4' }));
-  act(() => root.render(<WorldJourneyHero totalMeters={28000} onOpen={jest.fn()} crew={crew} />));
-  const strip = [...container.querySelectorAll('.world-journey-strip > span')];
-  expect(strip.map(part => part.style.flexGrow)).toEqual(['7000', '6000', '5000', '4000', '3000', '3000']);
-  expect(strip[5].className).toBe('is-rest');
-  expect(container.querySelector('.world-journey-strip').getAttribute('aria-hidden')).toBe('true');
-  const names = [...container.querySelectorAll('.world-journey-crew-name')].map(node => node.textContent);
-  expect(names).toEqual(['Alex', 'Sam', 'Jordan', 'Priya', 'Kim', '2 more']);
-  expect(container.querySelector('.world-journey-crew-list li').textContent).toBe('Alex7 km');
-  expect(container.querySelector('.world-journey-crew-list li').style.getPropertyValue('--blade')).toBe('#59D2A4');
-  expect(container.querySelector('.world-journey-crew-list .is-rest').textContent).toBe('2 more3 km');
-});
-
-test('the crew strip stays hidden until someone has eligible distance', () => {
-  render(0);
-  expect(container.querySelector('.world-journey-crew')).toBeNull();
-  act(() => root.render(<WorldJourneyHero totalMeters={0} onOpen={jest.fn()} crew={[{ id: 'a', name: 'Alex', meters: 0, color: '#59D2A4' }]} />));
-  expect(container.querySelector('.world-journey-crew')).toBeNull();
+test('the boat says in words who is in it this week, and that there is a seat for you', () => {
+  const onCrew = jest.fn();
+  render(5000, { rowers: [rower('a', 'Amir Khan'), rower('b', 'Bea Lund'), rower('c', 'Cam'), rower('d', 'Dee')], seatFree: true, onCrew });
+  const boat = screen.find('[role="img"]');
+  expect(boat.getAttribute('aria-label')).toBe('Amir, Bea and 2 others are in the boat this week.');
+  expect(screen.all('.rc-oar')).toHaveLength(8);
+  expect(screen.text('.rc-journey-foot p')).toContain('Amir, Bea and 2 others are in the boat this week. Your seat is free.');
+  screen.click('See the crew');
+  expect(onCrew).toHaveBeenCalledTimes(1);
+  render(5000, { rowers: [rower('a', 'Amir Khan')] });
+  expect(screen.text('.rc-journey-foot p')).toBe('Amir is in the boat this week.');
+  render(5000);
+  expect(screen.find('[role="img"]').getAttribute('aria-label')).toBe('No one has rowed yet this week. The first row gets the boat moving.');
+  expect(screen.all('.rc-oar')).toHaveLength(0);
 });

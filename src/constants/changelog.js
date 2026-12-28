@@ -1,6 +1,23 @@
 // Changelog entries
 export const CHANGELOG = [
   {
+    version: '5.0.0',
+    date: '2026-12-27',
+    changes: [
+      'A new look. Home shows where the boat is, Activity what happened, Crew who is rowing, and You how you’re doing.',
+      'Everyone has their own painted oar blade. It’s next to your name everywhere, and in the boat when you’ve rowed this week.',
+      'The crew page shows this week’s boat: who is in it, how far everyone has rowed, and who is still on the dock.',
+      'Activity now reads like a story, week by week, with one-tap kudos. Badges and records sit with the row that earned them.',
+      'The boat’s arrivals in new ports are part of the story too.',
+      'Visitors get a front page that explains what Row Crew is.',
+      'Your year in rowing counts approved rows only, and a new milestone stays on screen until you close it.',
+      'The app no longer stores your e-mail address in the crew’s member list.',
+      'Holidays are readable for everyone who uses the light colors.',
+      'If the crew’s rows can’t be loaded, the app says so instead of showing zero.',
+      'After a row you see one thing at a time: your meters, a record, a new port, and the card to share.',
+    ],
+  },
+  {
     version: '4.8.0',
     date: '2026-10-25',
     changes: [

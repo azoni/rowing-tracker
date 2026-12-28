@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import Tesseract from 'tesseract.js';
 import html2canvas from 'html2canvas';
-import confetti from 'canvas-confetti';
 import exifr from 'exifr';
 import { db, auth, googleProvider, functions, storage } from './firebase';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
@@ -33,25 +32,19 @@ import {
   MIN_METERS,
   MAX_METERS,
   COOLDOWN_MINUTES,
-  RANKS,
-  getUserRank,
-  getNextRank,
   ACHIEVEMENTS,
   normalizeMachineName,
   getMachineName,
   QUOTES,
   MILESTONES,
   getMilestoneIndex,
-  THEMES,
   DEFAULT_THEME,
-  getActiveHoliday,
   getMonthlyProgram,
   MONTH_NAMES,
 } from './constants';
 
 // Import utilities
 import {
-  formatMeters,
   parseTimeInput,
 } from './utils';
 
@@ -64,25 +57,39 @@ import AppNavigation from './components/AppNavigation';
 import { getMonthlySummary, getMonthEntries, getThrowdownProgress, getBestRowStreak } from './utils/rowingGoals';
 import { buildLeaderboardStats, getDerivedAchievements, getDerivedAchievementProgress, getMetricProfiles } from './utils/leaderboardStats';
 import { getRowMilestones } from './utils/rowMilestones';
+import { getRowWindows } from './utils/rowWindows';
 import { buildActivityItem } from './utils/activityItems';
+import { formatDistance, formatExactMeters, plural } from './utils/distance';
+import { getYearSummary } from './utils/yearSummary';
+import { CARD_COLOR } from './utils/shareCard';
+import { applyTheme } from './utils/applyTheme';
+import { followLists } from './utils/followLists';
+import { cheerRow } from './utils/cheer';
+import { registerCrew } from './utils/crewColor';
+import { getPortArrivals } from './utils/crewFeed';
 import EntryForm from './components/EntryForm';
+import LoadingScreen from './components/LoadingScreen';
 import HomeTab from './components/HomeTab';
+import FrontPage from './components/FrontPage';
 import ActivityFeed from './components/ActivityFeed';
 import Leaderboard from './components/Leaderboard';
 import StatsTab from './components/StatsTab';
 import ConfirmEntryModal from './components/ConfirmEntryModal';
 import ShareCardModal from './components/ShareCardModal';
+import RankProgressModal from './components/RankProgressModal';
 import RowCelebration from './components/RowCelebration';
+import SetupModal from './components/SetupModal';
 import AvatarBuilder from './components/AvatarBuilder';
 import CrewMap from './components/CrewMap';
 import SettingsModal from './components/SettingsModal';
 import AdminPanel from './components/AdminPanel';
 import UserProfileModal from './components/UserProfileModal';
 import ChallengeDetailModal from './components/ChallengeDetailModal';
+import LogbookModal from './components/LogbookModal';
 import WrappedModal from './components/WrappedModal';
 import MonthlyRecapModal from './components/MonthlyRecapModal';
 import { CreateGroupModal, JoinGroupModal, InviteUserModal, ManageMembersModal, CreateChallengeModal } from './components/GroupModals';
-import { PRModal, BustedModal, AchievementModal, PhotoModal, InstallPrompt, WelcomeModal, ChangelogModal } from './components/SmallModals';
+import { PRModal, BustedModal, AchievementModal, PhotoModal, InstallPrompt, ChangelogModal } from './components/SmallModals';
 import MilestoneCelebration from './components/MilestoneCelebration';
 import Icon from './components/Icon';
 
@@ -121,8 +128,7 @@ function App() {
   const [newUsername, setNewUsername] = useState('');
   const [usernameStatus, setUsernameStatus] = useState(null); // null, 'checking', 'available', 'taken', 'invalid'
   const [recentMilestone, setRecentMilestone] = useState(null);
-  const [showMilestoneCelebration, setShowMilestoneCelebration] = useState(null);
-  const [activeTab, setActiveTab] = useState('feed'); // Will be set to 'home' after auth
+  const [activeTab, setActiveTab] = useState('home'); // The front page until someone signs in
   const [showLogModal, setShowLogModal] = useState(false);
   const [capturedImage, setCapturedImage] = useState(null);
   const [sessionType, setSessionType] = useState('free_row');
@@ -132,6 +138,7 @@ function App() {
   const [showCrewMap, setShowCrewMap] = useState(false);
   const [validationError, setValidationError] = useState('');
   const [isLoading, setIsLoading] = useState(true);
+  const [isUnreachable, setIsUnreachable] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
   const [lastSessionMeters, setLastSessionMeters] = useState(0);
   const [lastSessionTotalMeters, setLastSessionTotalMeters] = useState(0);
@@ -145,7 +152,7 @@ function App() {
   const [showPRModal, setShowPRModal] = useState(null);
   const [dailyQuote, setDailyQuote] = useState(null);
   const [feedSearchQuery, setFeedSearchQuery] = useState('');
-  const [feedTypeFilter, setFeedTypeFilter] = useState('row');
+  const [feedTypeFilter, setFeedTypeFilter] = useState('all');
   const [showAchievementModal, setShowAchievementModal] = useState(null);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
@@ -168,13 +175,10 @@ function App() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [showUserProfileModal, setShowUserProfileModal] = useState(null);
   const [showRankProgressModal, setShowRankProgressModal] = useState(false);
-  const [leaderboardTab, setLeaderboardTab] = useState('alltime'); // alltime, weekly, streak, achievements, time, calories
+  const [leaderboardTab, setLeaderboardTab] = useState('weekly'); // weekly, alltime, streak, achievements, records
   const [showSessionHistory, setShowSessionHistory] = useState(false);
   const [showWrapped, setShowWrapped] = useState(false);
   const [wrappedSlide, setWrappedSlide] = useState(0);
-  const [wrappedDismissed, setWrappedDismissed] = useState(() => {
-    return localStorage.getItem('wrappedDismissed2025') === 'true';
-  });
   
   // AI Training
   const [aiMachineType, setAiMachineType] = useState('');
@@ -220,7 +224,6 @@ function App() {
   const [showInviteUserModal, setShowInviteUserModal] = useState(false);
   const [inviteUsername, setInviteUsername] = useState('');
   const [showManageMembersModal, setShowManageMembersModal] = useState(false);
-  const [showWelcomeModal, setShowWelcomeModal] = useState(false);
   const [showChangelogModal, setShowChangelogModal] = useState(false);
   
   // Theme state
@@ -413,56 +416,29 @@ function App() {
     return () => unsubscribe();
   }, []);
 
-  // Subscribe to real-time updates from Firebase
+  // Follow the crew's members and rows. If they haven't arrived after ten seconds, the loading screen says so.
   useEffect(() => {
-    setIsLoading(true);
-
-    // Timeout fallback - if data doesn't load in 10 seconds, stop loading spinner
-    const timeoutId = setTimeout(() => {
-      setIsLoading(false);
-      console.warn('Data loading timeout - Firebase may be unreachable');
-      showToast('Slow connection. Some data may not have loaded.', 'info', 6000);
-    }, 10000);
-
-    const unsubUsers = onSnapshot(
-      collection(db, 'users'),
-      (snapshot) => {
+    const timeoutId = setTimeout(() => setIsUnreachable(true), 10000);
+    const withId = item => ({ id: item.id, ...item.data() });
+    const stop = followLists(onSnapshot, {
+      users: { source: collection(db, 'users'), apply: docs => setUsers(Object.fromEntries(docs.map(item => [item.id, withId(item)]))) },
+      entries: { source: query(collection(db, 'entries'), orderBy('date', 'desc')), apply: docs => setEntries(docs.map(withId)) },
+    }, {
+      onReady: () => {
         clearTimeout(timeoutId);
-        const usersData = {};
-        snapshot.forEach((docSnap) => {
-          usersData[docSnap.id] = { id: docSnap.id, ...docSnap.data() };
-        });
-        setUsers(usersData);
         setIsLoading(false);
       },
-      (error) => {
-        clearTimeout(timeoutId);
-        console.error('Error fetching users:', error);
-        setIsLoading(false);
-      }
-    );
-
-    const entriesQuery = query(collection(db, 'entries'), orderBy('date', 'desc'));
-    const unsubEntries = onSnapshot(
-      entriesQuery,
-      (snapshot) => {
-        const entriesData = [];
-        snapshot.forEach((docSnap) => {
-          entriesData.push({ id: docSnap.id, ...docSnap.data() });
-        });
-        setEntries(entriesData);
+      onError: (name, error) => {
+        console.error(`Error fetching ${name}:`, error);
+        setIsUnreachable(true);
       },
-      (error) => {
-        console.error('Error fetching entries:', error);
-      }
-    );
+    });
 
     return () => {
       clearTimeout(timeoutId);
-      unsubUsers();
-      unsubEntries();
+      stop();
     };
-  }, [showToast]);
+  }, []);
 
   // Load groups for current user
   useEffect(() => {
@@ -682,6 +658,8 @@ function App() {
     users, entries, memberIds: leaderboardMemberIds, now: new Date(Math.max(leaderboardNow.getTime(), Date.now())),
   }), [users, entries, leaderboardMemberIds, leaderboardNow]);
   const metricUsers = useMemo(() => getMetricProfiles(leaderboardStats), [leaderboardStats]);
+  // Blades follow from the join dates, so they are set before anything draws a crew member.
+  useMemo(() => registerCrew(users), [users]);
   const rowStateRef = useRef({ users, entries });
   rowStateRef.current = { users, entries };
 
@@ -703,7 +681,6 @@ function App() {
       if (newMilestone) {
         setRecentMilestone(newMilestone);
         localStorage.setItem('rowcrew_lastSeenMilestone', getMilestoneIndex(currentTotal).toString());
-        setTimeout(() => setRecentMilestone(null), 5000);
       }
     }
 
@@ -749,40 +726,7 @@ function App() {
 
   // Apply theme to document (with holiday override)
   useEffect(() => {
-    const theme = THEMES[currentTheme];
-    if (!theme) return;
-
-    const holiday = getActiveHoliday();
-    const colors = holiday
-      ? { ...theme.colors, ...holiday.colorOverrides }
-      : theme.colors;
-
-    const root = document.documentElement;
-    root.setAttribute('data-theme', currentTheme);
-    root.setAttribute('data-holiday', holiday?.id || '');
-
-    // Apply CSS variables
-    root.style.setProperty('--bg-dark', colors.bgDark);
-    root.style.setProperty('--bg-card', colors.bgCard);
-    root.style.setProperty('--bg-card-hover', colors.bgCardHover);
-    root.style.setProperty('--accent-primary', colors.accentPrimary);
-    root.style.setProperty('--accent-secondary', colors.accentSecondary);
-    root.style.setProperty('--accent-gold', colors.accentGold);
-    root.style.setProperty('--text-primary', colors.textPrimary);
-    root.style.setProperty('--text-secondary', colors.textSecondary);
-    root.style.setProperty('--text-muted', colors.textMuted);
-    root.style.setProperty('--border-color', colors.borderColor);
-    root.style.setProperty('--success', colors.success);
-    root.style.setProperty('--error', colors.error || '#ef4444');
-    root.style.setProperty('--warning', colors.warning || '#ffc107');
-    root.style.setProperty('--shadow-glow', colors.shadowGlow);
-    root.style.setProperty('--gradient-start', colors.gradientStart);
-    root.style.setProperty('--gradient-end', colors.gradientEnd);
-    root.style.setProperty('--header-glow', colors.headerGlow);
-    root.style.setProperty('--progress-gradient', colors.progressGradient);
-    root.style.setProperty('--progress-glow', colors.progressGlow);
-
-    // Save preference
+    applyTheme(currentTheme);
     localStorage.setItem('rowcrew_theme', currentTheme);
   }, [currentTheme]);
 
@@ -831,6 +775,7 @@ function App() {
     try {
       await signOut(auth);
       setUserProfile(null);
+      setActiveTab('home');
     } catch (error) {
       console.error('Sign out error:', error);
     }
@@ -953,7 +898,7 @@ function App() {
       await setDoc(userRef, {
         name: displayName.trim(),
         username: username,
-        email: currentUser.email,
+        // No e-mail address here: anyone can read these records. Firebase sign-in keeps it.
         photoURL: currentUser.photoURL,
         totalMeters: 0,
         uploadCount: 0,
@@ -2271,19 +2216,14 @@ function App() {
       
       // Fire confetti for all entries (verified gets full, unverified gets smaller)
       if (verification.status === 'verified' || verification.status === 'pending_review') {
-        fireConfetti();
+        cheerRow();
       } else {
         // Smaller confetti for unverified manual entries
-        fireConfetti(0.3);
+        cheerRow(0.3);
       }
       
       // Show PR celebration if applicable
-      if (isPR) {
-        setTimeout(() => {
-          firePRConfetti();
-          setShowPRModal(finalMeters);
-        }, 500);
-      }
+      if (isPR) setShowPRModal(finalMeters);
 
       // Log row completion to activity feed
       logActivity('row_completed', {
@@ -2600,7 +2540,7 @@ function App() {
   const [deletingEntryId, setDeletingEntryId] = useState(null);
 
   const handleDeleteEntry = async (entryId, meters) => {
-    if (!window.confirm(`Delete this ${meters.toLocaleString()}m entry? This cannot be undone.`)) return;
+    if (!window.confirm(`Delete this row of ${formatExactMeters(meters)}? This can’t be undone.`)) return;
 
     setDeletingEntryId(entryId);
     try {
@@ -2744,24 +2684,12 @@ function App() {
     try {
       // Capture the share card as canvas
       const canvas = await html2canvas(shareCardRef.current, {
-        backgroundColor: '#0d1220',
+        backgroundColor: CARD_COLOR,
         scale: 2,
         useCORS: true,
         allowTaint: false,
         logging: false,
         imageTimeout: 5000,
-        onclone: (clonedDoc) => {
-          // Remove external images that might cause CORS issues
-          const avatarImg = clonedDoc.querySelector('.share-user-avatar');
-          if (avatarImg && avatarImg.src.includes('googleusercontent')) {
-            // Replace with placeholder
-            const placeholder = clonedDoc.createElement('div');
-            placeholder.className = 'share-user-avatar-placeholder';
-            placeholder.textContent = userProfile?.name?.charAt(0)?.toUpperCase() || '?';
-            placeholder.style.cssText = 'width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#00d4aa,#00b894);display:flex;align-items:center;justify-content:center;font-weight:700;color:#0a0e17;';
-            avatarImg.parentNode.replaceChild(placeholder, avatarImg);
-          }
-        }
       });
       
       // Convert to blob
@@ -2777,7 +2705,7 @@ function App() {
           await navigator.share({
             files: [file],
             title: 'Row Crew Session',
-            text: `🚣 Just rowed ${lastSessionMeters.toLocaleString()}m! Join us at rowcrew.netlify.app`,
+            text: `🚣 Just rowed ${formatExactMeters(lastSessionMeters)}! Join us at rowcrew.netlify.app`,
           });
           setLinkCopied(true);
           setTimeout(() => setLinkCopied(false), 2000);
@@ -2820,7 +2748,7 @@ function App() {
 
   // Fallback text share
   const fallbackTextShare = async () => {
-    const shareText = `🚣 Just rowed ${lastSessionMeters.toLocaleString()}m on Row Crew!\n🔥 ${calculateStreak(currentUser?.uid)} day streak\n📊 ${formatMeters(lastSessionTotalMeters)} total meters\n\nJoin us! rowcrew.netlify.app`;
+    const shareText = `🚣 Just rowed ${formatExactMeters(lastSessionMeters)} with Row Crew!\n🔥 ${plural(calculateStreak(currentUser?.uid), 'day')} in a row\n📊 ${formatDistance(lastSessionTotalMeters)} in all\n\nJoin us! rowcrew.netlify.app`;
     
     if (navigator.share) {
       await navigator.share({ text: shareText });
@@ -2984,6 +2912,9 @@ function App() {
       if (item) feedItems.push(item);
     });
 
+    // The shared boat's ports belong to the whole crew, not to one group.
+    if (!selectedGroupId) feedItems.push(...getPortArrivals({ entries, users }));
+
     // Detect monthly throwdown completions
     const now = new Date();
     const currentMonth = now.getMonth();
@@ -3014,7 +2945,7 @@ function App() {
 
     feedItems.sort((a, b) => b.sortDate - a.sortDate);
     return feedItems;
-  }, [filteredEntries, filteredUsers, activities, users, selectedGroupId]);
+  }, [entries, filteredEntries, filteredUsers, activities, users, selectedGroupId]);
 
   // Lightweight filter/paginate on the memoized base
   const getActivityFeed = useCallback((filterQuery = '', page = 1, typeFilter = 'all') => {
@@ -3025,13 +2956,14 @@ function App() {
       feedItems = feedItems.filter(item =>
         item.user?.name?.toLowerCase().includes(q) ||
         item.groupName?.toLowerCase().includes(q) ||
-        item.challengeName?.toLowerCase().includes(q)
+        item.challengeName?.toLowerCase().includes(q) ||
+        item.stop?.label.toLowerCase().includes(q)
       );
     }
 
     if (typeFilter && typeFilter !== 'all') {
       if (typeFilter === 'milestone') {
-        feedItems = feedItems.filter(item => ['achievement', 'rank', 'distance_record', 'join', 'group_created', 'group_joined', 'challenge_created', 'throwdown_completed'].includes(item.type));
+        feedItems = feedItems.filter(item => ['achievement', 'rank', 'distance_record', 'join', 'group_created', 'group_joined', 'challenge_created', 'throwdown_completed', 'port'].includes(item.type));
       } else {
         feedItems = feedItems.filter(item => item.type === typeFilter);
       }
@@ -3045,174 +2977,7 @@ function App() {
     };
   }, [activityFeedBase]);
 
-  // Calculate 2025 Wrapped stats
-  const getWrappedStats = (userId) => {
-    if (!userId) return null;
-    
-    const year = 2025;
-    const yearStart = new Date(year, 0, 1);
-    const yearEnd = new Date(year, 11, 31, 23, 59, 59);
-    
-    // Get all 2025 entries for this user
-    const yearEntries = entries
-      .filter(e => e.userId === userId)
-      .filter(e => {
-        const d = new Date(e.date);
-        return d >= yearStart && d <= yearEnd;
-      })
-      .sort((a, b) => new Date(a.date) - new Date(b.date));
-    
-    if (yearEntries.length === 0) {
-      // Return default stats for users with no 2025 data
-      return {
-        totalMeters: 0,
-        sessionCount: 0,
-        bestRow: 0,
-        bestRowDate: null,
-        bestStreak: 0,
-        favoriteDay: 'Any day',
-        favoriteDayCount: 0,
-        bestMonth: 'the new year',
-        bestMonthMeters: 0,
-        monthMeters: Array(12).fill(0),
-        achievementsUnlocked: [],
-        startRank: getUserRank(0),
-        currentRank: getUserRank(users[userId]?.totalMeters || 0),
-        rankImproved: false,
-        topPercentage: 100,
-        bridgeCrossings: 0,
-        marathonCount: '0',
-        everestClimbs: '0',
-        firstRowDate: null,
-        daysRowed: 0,
-        hasData: false,
-      };
-    }
-    
-    // Total meters
-    const totalMeters = yearEntries.reduce((sum, e) => sum + e.meters, 0);
-    
-    // Session count
-    const sessionCount = yearEntries.length;
-    
-    // Best single row
-    const bestRow = Math.max(...yearEntries.map(e => e.meters));
-    const bestRowEntry = yearEntries.find(e => e.meters === bestRow);
-    const bestRowDate = bestRowEntry ? new Date(bestRowEntry.date) : null;
-    
-    // Calculate best streak in 2025
-    const uniqueDays = [...new Set(yearEntries.map(e => 
-      new Date(e.date).toDateString()
-    ))].sort((a, b) => new Date(a) - new Date(b));
-    
-    let bestStreak = 1;
-    let currentStreak = 1;
-    for (let i = 1; i < uniqueDays.length; i++) {
-      const prev = new Date(uniqueDays[i - 1]);
-      prev.setHours(0, 0, 0, 0);
-      const nextDay = new Date(prev);
-      nextDay.setDate(nextDay.getDate() + 1);
-      const curr = new Date(uniqueDays[i]);
-      curr.setHours(0, 0, 0, 0);
-      if (curr.getTime() === nextDay.getTime()) {
-        currentStreak++;
-        bestStreak = Math.max(bestStreak, currentStreak);
-      } else {
-        currentStreak = 1;
-      }
-    }
-    
-    // Favorite day of week
-    const dayCount = [0, 0, 0, 0, 0, 0, 0]; // Sun-Sat
-    yearEntries.forEach(e => {
-      dayCount[new Date(e.date).getDay()]++;
-    });
-    const favoriteDayIndex = dayCount.indexOf(Math.max(...dayCount));
-    const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-    const favoriteDay = dayNames[favoriteDayIndex];
-    
-    // Most active month
-    const monthCount = Array(12).fill(0);
-    const monthMeters = Array(12).fill(0);
-    yearEntries.forEach(e => {
-      const month = new Date(e.date).getMonth();
-      monthCount[month]++;
-      monthMeters[month] += e.meters;
-    });
-    const bestMonthIndex = monthMeters.indexOf(Math.max(...monthMeters));
-    const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 
-                        'July', 'August', 'September', 'October', 'November', 'December'];
-    const bestMonth = monthNames[bestMonthIndex];
-    const bestMonthMeters = monthMeters[bestMonthIndex];
-    
-    // Achievements unlocked in 2025
-    const user = users[userId];
-    const achievementsUnlocked = user?.unlockedAchievements 
-      ? Object.entries(user.unlockedAchievements)
-          .filter(([_, date]) => {
-            const d = new Date(date);
-            return d >= yearStart && d <= yearEnd;
-          })
-          .map(([id]) => ACHIEVEMENTS.find(a => a.id === id))
-          .filter(Boolean)
-      : [];
-    
-    // Rank journey - get first and current rank
-    const firstEntryMeters = yearEntries.length > 0 ? yearEntries[0].meters : 0;
-    const userTotalAtStart = (user?.totalMeters || 0) - totalMeters + firstEntryMeters;
-    const startRank = getUserRank(Math.max(0, userTotalAtStart));
-    const currentRank = getUserRank(user?.totalMeters || 0);
-    const rankImproved = startRank.title !== currentRank.title;
-    
-    // Top percentage among all rowers
-    const allUserMeters = Object.values(users)
-      .map(u => u.totalMeters || 0)
-      .filter(m => m > 0)
-      .sort((a, b) => b - a);
-    const userRankIndex = allUserMeters.findIndex(m => m <= (user?.totalMeters || 0));
-    const topPercentage = allUserMeters.length > 0 
-      ? Math.max(1, Math.round((userRankIndex + 1) / allUserMeters.length * 100))
-      : 50;
-    
-    // Fun equivalents
-    const goldenGateBridge = 2737; // meters
-    const marathons = 42195; // meters
-    const everestHeight = 8849; // meters
-    
-    const bridgeCrossings = Math.floor(totalMeters / goldenGateBridge);
-    const marathonCount = (totalMeters / marathons).toFixed(1);
-    const everestClimbs = (totalMeters / everestHeight).toFixed(1);
-    
-    // First row date
-    const firstRowDate = yearEntries.length > 0 ? new Date(yearEntries[0].date) : null;
-    
-    // Days rowed
-    const daysRowed = uniqueDays.length;
-    
-    return {
-      totalMeters,
-      sessionCount,
-      bestRow,
-      bestRowDate,
-      bestStreak,
-      favoriteDay,
-      favoriteDayCount: dayCount[favoriteDayIndex],
-      bestMonth,
-      bestMonthMeters,
-      monthMeters,
-      achievementsUnlocked,
-      startRank,
-      currentRank,
-      rankImproved,
-      topPercentage,
-      bridgeCrossings,
-      marathonCount,
-      everestClimbs,
-      firstRowDate,
-      daysRowed,
-      hasData: true,
-    };
-  };
+  const getWrappedStats = userId => getYearSummary({ entries, users, userId });
 
   // Get monthly recap stats for a completed month
   const getMonthlyRecapStats = (userId, month, year) => {
@@ -3335,45 +3100,6 @@ function App() {
     };
   };
 
-  // Fire confetti celebration
-  const fireConfetti = (scale = 1) => {
-    const duration = Math.round(2000 * scale);
-    const particleCount = Math.max(1, Math.round(3 * scale));
-    const end = Date.now() + duration;
-
-    const frame = () => {
-      confetti({
-        particleCount: particleCount,
-        angle: 60,
-        spread: 55,
-        origin: { x: 0, y: 0.7 },
-        colors: ['#00d4aa', '#00ffcc', '#ffd700', '#ff6b35'],
-      });
-      confetti({
-        particleCount: particleCount,
-        angle: 120,
-        spread: 55,
-        origin: { x: 1, y: 0.7 },
-        colors: ['#00d4aa', '#00ffcc', '#ffd700', '#ff6b35'],
-      });
-
-      if (Date.now() < end) {
-        requestAnimationFrame(frame);
-      }
-    };
-    frame();
-  };
-
-  // Big confetti for PR
-  const firePRConfetti = () => {
-    confetti({
-      particleCount: 150,
-      spread: 100,
-      origin: { y: 0.6 },
-      colors: ['#ffd700', '#ffec8b', '#fff8dc', '#00d4aa'],
-    });
-  };
-
   // Set daily quote on load
   useEffect(() => {
     const today = new Date().toDateString();
@@ -3393,77 +3119,6 @@ function App() {
   const milestoneProgress = getCurrentMilestone();
   const totalMeters = getTotalMeters();
   const worldProgress = (totalMeters / WORLD_CIRCUMFERENCE) * 100;
-
-  const milestoneSegmentData = useMemo(() => {
-    if (!showMilestoneCelebration) return null;
-    const milestone = showMilestoneCelebration;
-    const milestoneIdx = MILESTONES.indexOf(milestone);
-    const prevMilestone = milestoneIdx > 0 ? MILESTONES[milestoneIdx - 1] : { meters: 0 };
-    const segmentMeters = milestone.meters - prevMilestone.meters;
-
-    // Find entries that contributed to this segment
-    // Sort oldest first, track cumulative total to find date range
-    const allSorted = [...entries].sort((a, b) => new Date(a.date) - new Date(b.date));
-    let cumulative = 0;
-    let segmentStartDate = null;
-    let segmentEndDate = null;
-    const segmentEntries = [];
-
-    for (const entry of allSorted) {
-      const prevCum = cumulative;
-      cumulative += entry.meters;
-
-      // This entry is in the segment if cumulative was between prev and current milestone
-      if (prevCum < milestone.meters && cumulative >= prevMilestone.meters) {
-        if (!segmentStartDate && prevCum >= prevMilestone.meters) {
-          segmentStartDate = new Date(entry.date);
-        }
-        if (prevCum >= prevMilestone.meters) {
-          segmentEntries.push(entry);
-        }
-        if (cumulative >= milestone.meters && !segmentEndDate) {
-          segmentEndDate = new Date(entry.date);
-        }
-      } else if (prevCum >= prevMilestone.meters && prevCum < milestone.meters) {
-        if (!segmentStartDate) segmentStartDate = new Date(entry.date);
-        segmentEntries.push(entry);
-        if (cumulative >= milestone.meters && !segmentEndDate) {
-          segmentEndDate = new Date(entry.date);
-        }
-      }
-    }
-
-    // Top rowers in segment
-    const rowerMap = {};
-    segmentEntries.forEach(e => {
-      if (!rowerMap[e.userId]) rowerMap[e.userId] = { meters: 0, sessions: 0 };
-      rowerMap[e.userId].meters += e.meters;
-      rowerMap[e.userId].sessions += 1;
-    });
-
-    const topRowers = Object.entries(rowerMap)
-      .map(([userId, data]) => ({
-        userId,
-        name: users[userId]?.name || 'Unknown',
-        meters: data.meters,
-        sessions: data.sessions,
-      }))
-      .sort((a, b) => b.meters - a.meters)
-      .slice(0, 3);
-
-    // Duration
-    let duration = null;
-    if (segmentStartDate && segmentEndDate) {
-      const days = Math.round((segmentEndDate - segmentStartDate) / 86400000);
-      if (days < 1) duration = 'less than a day';
-      else if (days === 1) duration = '1 day';
-      else if (days < 7) duration = `${days} days`;
-      else if (days < 30) duration = `${Math.round(days / 7)} weeks`;
-      else duration = `${Math.round(days / 30)} months`;
-    }
-
-    return { topRowers, duration, segmentMeters };
-  }, [showMilestoneCelebration, entries, users]);
 
   // Build context value with all state and handlers
   const contextValue = {
@@ -3504,9 +3159,10 @@ function App() {
     showLogModal, setShowLogModal,
     showConfirmModal, setShowConfirmModal,
     showSetupModal, setShowSetupModal,
-    showShareModal, setShowShareModal,
+    ...getRowWindows({ isSaving: isProcessing || isSubmittingManual || showRowCelebration, record: showPRModal, arrival: recentMilestone, share: showShareModal }),
+    setShowShareModal,
     showBustedModal, setShowBustedModal,
-    showPRModal, setShowPRModal,
+    setShowPRModal,
     showAchievementModal, setShowAchievementModal,
     showSettingsModal, setShowSettingsModal,
     showAvatarBuilder, setShowAvatarBuilder, saveAvatar,
@@ -3523,7 +3179,6 @@ function App() {
     monthlyRecapSlide, setMonthlyRecapSlide,
     monthlyRecapCardRef,
     monthlyRecapMonth, setMonthlyRecapMonth,
-    showWelcomeModal, setShowWelcomeModal,
     showChangelogModal, setShowChangelogModal,
     showNotifications, setShowNotifications,
     showGroupSelector, setShowGroupSelector,
@@ -3613,59 +3268,19 @@ function App() {
 
     // Misc
     dailyQuote, showToast,
-    wrappedDismissed, setWrappedDismissed,
     wrappedCardRef,
     totalMeters, milestoneProgress, worldProgress,
     showAiFeedbackToast, toasts, setToasts,
-    recentMilestone, setRecentMilestone,
-    showMilestoneCelebration, setShowMilestoneCelebration,
-    milestoneSegmentData,
+    setRecentMilestone,
     handleFooterTap,
   };
 
-  // Auth loading state
-  if (authLoading) {
-    return (
-      <div className="app">
-        <div className="loading-screen">
-          <div className="spinner" />
-          <p>Loading...</p>
-        </div>
-      </div>
-    );
-  }
-
-  // Loading data
-  if (isLoading) {
-    return (
-      <div className="app">
-        <div className="loading-screen">
-          <div className="spinner" />
-          <p>Loading Row Crew...</p>
-          <p className="loading-subtitle">Connecting to the crew...</p>
-        </div>
-      </div>
-    );
-  }
+  if (authLoading || isLoading) return <LoadingScreen isUnreachable={isUnreachable} />;
 
   return (
     <AppContext.Provider value={contextValue}>
     <div className="app">
       <canvas ref={canvasRef} style={{ display: 'none' }} />
-
-      {/* Milestone Celebration */}
-      {recentMilestone && (
-        <div className="milestone-celebration" onClick={() => setRecentMilestone(null)}>
-          <div className="milestone-content">
-            <span className="milestone-icon"><Icon name="ui_trophy" size={32} /></span>
-            <h2>MILESTONE ACHIEVED!</h2>
-            <p className="milestone-label">{recentMilestone.label}</p>
-            <p className="milestone-comparison">{recentMilestone.comparison}</p>
-          </div>
-        </div>
-      )}
-
-      <MilestoneCelebration />
 
       <Header />
 
@@ -3738,7 +3353,7 @@ function App() {
 
       {/* Main Content */}
       <main className="main-content" id="crew-main" tabIndex={-1}>
-        {activeTab === 'home' && <HomeTab />}
+        {activeTab === 'home' && (currentUser && userProfile ? <HomeTab /> : <FrontPage />)}
         {activeTab === 'feed' && <ActivityFeed />}
         {activeTab === 'leaderboard' && <Leaderboard />}
         {activeTab === 'more' && <StatsTab />}
@@ -3770,35 +3385,11 @@ function App() {
         </div>
       ))}
 
-      {/* Setup Profile Modal */}
-      {showSetupModal && (
-        <div className="modal-overlay">
-          <div className="modal setup-modal" onClick={(e) => e.stopPropagation()}>
-            <h2>Welcome to Row Crew!</h2>
-            <p>Set up your profile to start tracking</p>
-            {currentUser?.photoURL && (
-              <img src={currentUser.photoURL} alt="" className="setup-avatar" />
-            )}
-            <div className="setup-form">
-              <div className="form-group">
-                <label>Display Name</label>
-                <input type="text" placeholder="How should we call you?" value={displayName} onChange={(e) => setDisplayName(e.target.value)} className="name-input" autoFocus />
-                {displayName.trim() && (
-                  <small className="username-preview">Your username will be: @{generateUsernameFromName(displayName.trim()) || 'your_name'}</small>
-                )}
-              </div>
-            </div>
-            <div className="modal-actions">
-              <button className="cancel-button" onClick={handleSignOut}>Cancel</button>
-              <button className="confirm-button" onClick={handleCreateProfile} disabled={!displayName.trim()}>Join Crew</button>
-            </div>
-          </div>
-        </div>
-      )}
-
+      <SetupModal />
       {showRowCelebration && (
         <RowCelebration
           meters={lastSessionMeters}
+          user={userProfile}
           onComplete={() => {
             setShowRowCelebration(false);
             setShowShareModal(true);
@@ -3816,77 +3407,24 @@ function App() {
       <AdminPanel />
       <UserProfileModal />
 
-      {/* Rank Progress Modal */}
-      {showRankProgressModal && currentUser && userProfile && (() => {
-        const lifetimeMeters = leaderboardStats.byUser[currentUser.uid]?.totalMeters || 0;
-        const currentRank = getUserRank(lifetimeMeters);
-        const nextRank = getNextRank(lifetimeMeters);
-        const metersToNext = nextRank ? nextRank.minMeters - lifetimeMeters : 0;
-        const progressPercent = nextRank
-          ? ((lifetimeMeters - currentRank.minMeters) / (nextRank.minMeters - currentRank.minMeters)) * 100
-          : 100;
-        return (
-          <div className="modal-overlay" onClick={() => setShowRankProgressModal(false)}>
-            <div className="modal rank-progress-modal" onClick={(e) => e.stopPropagation()}>
-              <button className="modal-close" onClick={() => setShowRankProgressModal(false)}>✕</button>
-              <h2><Icon name="ui_medal" size={20} /> Rank Progress</h2>
-              <div className="current-rank-display">
-                <span className="current-rank-emoji"><Icon name={currentRank.emoji} /></span>
-                <div className="current-rank-info">
-                  <span className="current-rank-title">{currentRank.title}</span>
-                  <span className="current-rank-meters">{formatMeters(lifetimeMeters)}m total</span>
-                </div>
-              </div>
-              {nextRank && (
-                <div className="next-rank-progress">
-                  <div className="progress-header">
-                    <span>Next: <Icon name={nextRank.emoji} /> {nextRank.title}</span>
-                    <span>{formatMeters(metersToNext)}m to go</span>
-                  </div>
-                  <div className="rank-progress-bar">
-                    <div className="rank-progress-fill" style={{ width: `${progressPercent}%` }} />
-                  </div>
-                </div>
-              )}
-              <div className="all-ranks">
-                <h3>All Ranks</h3>
-                <div className="ranks-list">
-                  {RANKS.map((rank) => {
-                    const isCurrentRank = currentRank.title === rank.title;
-                    const isUnlocked = lifetimeMeters >= rank.minMeters;
-                    return (
-                      <div key={rank.title} className={`rank-item ${isCurrentRank ? 'current' : ''} ${isUnlocked ? 'unlocked' : 'locked'}`}>
-                        <span className="rank-item-emoji"><Icon name={rank.emoji} /></span>
-                        <div className="rank-item-info">
-                          <span className="rank-item-title">{rank.title}</span>
-                          <span className="rank-item-req">{formatMeters(rank.minMeters)}m</span>
-                        </div>
-                        {isCurrentRank && <span className="rank-current-badge">YOU</span>}
-                        {isUnlocked && !isCurrentRank && <span className="rank-check">✓</span>}
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          </div>
-        );
-      })()}
-
+      <RankProgressModal />
       <CreateGroupModal />
       <JoinGroupModal />
       <InviteUserModal />
       <ManageMembersModal />
       <CreateChallengeModal />
       <ChallengeDetailModal />
+      <LogbookModal />
       <WrappedModal />
       <MonthlyRecapModal />
       <InstallPrompt />
-      <WelcomeModal />
       <ChangelogModal />
 
       {/* Log Modal (replaces old Log tab) */}
       <EntryForm />
+
+      {/* Last, so an arrival lies on top of whatever is open */}
+      <MilestoneCelebration />
 
       <footer className="footer" onClick={handleFooterTap}>
         <p><Icon name="ui_globe" size={14} /> One crew. {(WORLD_CIRCUMFERENCE / 1000).toLocaleString()} km around the world.</p>

@@ -1,5 +1,7 @@
 # Row Crew: the expedition journal
 
+> Kept for the record. Since version 5.0.0 the design is described in [clear-crew.md](clear-crew.md).
+
 Revised 25 October 2026 after the user rejected the first pass as insufficiently premium. World distance must lead Home and real sessions must lead Crew. The weekly-first photo layout was too tall, and flat colored badge icons did not provide the requested artwork quality.
 
 ## Visual system

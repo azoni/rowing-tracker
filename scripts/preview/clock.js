@@ -1,6 +1,8 @@
+import params from './params';
+
 // ?crew=big always plays on a Sunday at 9:30, when every day of the week has something to show, whatever day it is
 // opened. It has to be the first import: the components read the clock while they draw.
-if (new URLSearchParams(window.location.search).get('crew') === 'big') {
+if (params.get('crew') === 'big') {
   const RealDate = Date;
   const sunday = new RealDate();
   sunday.setDate(sunday.getDate() + (7 - sunday.getDay()) % 7);

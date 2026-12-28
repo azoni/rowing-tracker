@@ -1,10 +1,11 @@
 import './clock';
-import React, { useRef, useState } from 'react';
+import params from './params';
+import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../../src/App.css';
 import { AppContext } from '../../src/context/AppContext';
-import { ACHIEVEMENTS, MILESTONES, THEMES, MIN_METERS, MAX_METERS } from '../../src/constants';
-import { parseTimeInput } from '../../src/utils';
+import { ACHIEVEMENTS, MILESTONES, MIN_METERS, MAX_METERS } from '../../src/constants';
+import { formatTimeDisplay, parseTimeInput } from '../../src/utils';
 import { buildLeaderboardStats, getDerivedAchievementProgress, getDerivedAchievements, getMetricProfiles } from '../../src/utils/leaderboardStats';
 import { getEligibleEntries } from '../../src/utils/rowingGoals';
 import { bigCrew } from './crew';
@@ -29,9 +30,7 @@ import '../../src/styles/rowcrew-design.css';
 // This preview never imports App.js or Firebase. All writes and auth actions stay
 // in memory. Reloading resets everything. Freeze the browser clock before loading
 // this entry point when taking repeatable screenshots or testing calendar rules.
-const params = new URLSearchParams(window.location.search);
 const isEmpty = params.get('empty') === '1';
-const isGuest = params.get('guest') === '1';
 const isMixed = params.get('mixed') === '1';
 // ?crew=big is a crew of thirteen about the size of the real one. Without it, three people and exact numbers for the checks.
 const isBig = params.get('crew') === 'big';
@@ -76,18 +75,16 @@ if (isEmpty) ['crew-2', 'crew-3'].forEach(id => delete baseProfiles[id]);
 registerCrew(baseProfiles);
 const initialEntries = big ? big.rows : [...mixedRows, ...personalRows, ...crewRows];
 const milestoneTypes = new Set(['achievement', 'rank', 'distance_record', 'join', 'group_created', 'group_joined', 'challenge_created', 'throwdown_completed', 'port']);
-const monitor = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400"><rect width="600" height="400" fill="#242b31"/><rect x="90" y="40" width="420" height="320" rx="16" fill="#c3c9b0"/><text x="130" y="105" font-size="24" font-family="monospace" fill="#202820">CONCEPT2 / PM5</text><text x="130" y="180" font-size="56" font-family="monospace" fill="#202820">2000 m</text><text x="130" y="250" font-size="50" font-family="monospace" fill="#202820">8:30</text><text x="130" y="310" font-size="24" font-family="monospace" fill="#202820">2:07.5 /500m</text></svg>');
+// A photo of the rowing machine's screen for a row.
+const photoOf = ({ meters, time }) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="600" height="400" font-family="monospace" fill="#202820">
+  <rect width="600" height="400" fill="#242b31"/><rect x="90" y="40" width="420" height="320" rx="16" fill="#c3c9b0"/><text x="130" y="105" font-size="24">CONCEPT2 / PM5</text>
+  <text x="130" y="180" font-size="56">${meters} m</text><text x="130" y="250" font-size="50">${time ? formatTimeDisplay(time) : ''}</text><text x="130" y="310" font-size="24">${time ? `${formatTimeDisplay(time / meters * 500)} /500m` : ''}</text></svg>`);
+const monitor = photoOf({ meters: 2000, time: 510 });
 const noOp = () => {};
 const requestedMeters = params.has('meters') ? Number(params.get('meters')) : null;
 
-if (params.get('light') === '1') {
-  document.documentElement.setAttribute('data-theme', 'morning-lake');
-  Object.entries(THEMES['morning-lake'].colors).forEach(([name, color]) => {
-    document.documentElement.style.setProperty('--' + name.replace(/[A-Z]/g, letter => '-' + letter.toLowerCase()), color);
-  });
-}
-
 function Fixture() {
+  const [isGuest, setIsGuest] = useState(params.get('guest') === '1');
   const [entries, setEntries] = useState(initialEntries);
   const [isLoading, setIsLoading] = useState(startsLoading);
   const [showCrewMap, setShowCrewMap] = useState(false);
@@ -126,11 +123,18 @@ function Fixture() {
   const [comments, setComments] = useState(isEmpty ? [] : big ? big.comments : [{ id: 'fixture-comment', targetId: 'crew-row-1', userId: 'crew-3', text: 'Strong finish, Sam!', createdAt: date(0) }]);
   const [hiddenActivities, setHiddenActivities] = useState([]);
   const [notice, setNotice] = useState('');
+  const [avatar, setAvatar] = useState(null);
   const fileInputRef = useRef(null);
   const galleryInputRef = useRef(null);
   const sequence = useRef(0);
   const writes = useRef({ held: false, pending: [] });
-  const recordAction = action => { window.__qaActions.push(action); setNotice(action); };
+  // The checks read every action. The full crew is for looking at, so there only what can't be seen on the page gets a note.
+  const recordAction = (action, message = '') => { window.__qaActions.push(action); setNotice(isBig ? message : action); };
+  useEffect(() => {
+    if (!isBig || !notice) return undefined;
+    const timer = setTimeout(() => setNotice(''), 4000);
+    return () => clearTimeout(timer);
+  }, [notice]);
   const nextId = prefix => `${prefix}-${++sequence.current}`;
   const waitForWrite = () => writes.current.held ? new Promise((resolve, reject) => writes.current.pending.push({ resolve, reject })) : Promise.resolve();
   const releaseWrites = fail => {
@@ -146,6 +150,7 @@ function Fixture() {
       totalTime: rows.reduce((sum, row) => sum + (Number(row.time) || 0), 0),
       totalCalories: rows.reduce((sum, row) => sum + (Number(row.calories) || 0), 0),
       uploadCount: rows.length,
+      ...(avatar && id === identity.uid ? { avatar } : {}),
       ...(hasStaleCounters ? { totalMeters: 999999, totalTime: 999999, totalCalories: 999999, uploadCount: 999 } : {}),
     }];
   }));
@@ -194,6 +199,7 @@ function Fixture() {
       recordAction(testMode === 'dry' ? 'Dry run completed locally; no row saved' : photo ? 'Photo row saved locally' : 'Manual row saved locally');
       setShowLogModal(false); setShowConfirmModal(false); setCapturedImage(null);
       setManualMeters(''); setManualTime(''); setManualCalories(''); setValidationError('');
+      if (isBig) others.celebrate(meters);
     } catch {
       setValidationError('Synthetic save failed. Your draft is unchanged.');
     } finally {
@@ -237,9 +243,10 @@ function Fixture() {
     setReplyingTo(previous => ({ ...previous, [id]: null }));
     recordAction(`Comment posted locally on ${id} for ${ownerId}`);
   };
+  const switchTo = guest => { setIsGuest(guest); setActiveTab('home'); window.scrollTo(0, 0); };
   const totalMeters = Number.isFinite(requestedMeters) && requestedMeters >= 0 ? requestedMeters
     : leaderboardStats.globalSummary.meters;
-  const others = useWindows({ params, now, entries: visibleEntries, users, userId: identity.uid, userProfile, totalMeters, picture: monitor, recordAction });
+  const others = useWindows({ params, now, entries: visibleEntries, setEntries, setAvatar, users, userId: identity.uid, userProfile, totalMeters, photoOf, recordAction, setActiveTab });
   const value = {
     currentUser: isGuest ? null : identity, userProfile: isGuest ? null : userProfile, users, metricUsers,
     entries: visibleEntries, isLoading, isAdmin, activeTab, setActiveTab,
@@ -250,8 +257,8 @@ function Fixture() {
     getAchievementsLeaderboard: leaderboardStats.achievements, getDistanceRecords: leaderboardStats.records,
     setShowAchievementModal, showAchievementModal,
     getUserSessionHistory: uid => entries.filter(row => row.userId === uid).sort((a, b) => new Date(b.date) - new Date(a.date)),
-    handleSignOut: () => recordAction('Sign out requested'),
-    handleSignIn: () => recordAction('Sign in requested in synthetic preview'),
+    handleSignOut: () => { recordAction('Sign out requested'); switchTo(true); },
+    handleSignIn: () => { recordAction('Sign in requested in synthetic preview'); switchTo(false); },
     showCrewMap, setShowCrewMap, setShowJourneyModal: noOp,
     totalMeters, worldProgress: totalMeters / 40075000 * 100, milestoneProgress: { current: MILESTONES[0], next: MILESTONES[1] },
     showNotifications, setShowNotifications, notifications: [], unreadNotificationCount: 0, markAllNotificationsRead: noOp, markNotificationRead: noOp,
@@ -295,14 +302,18 @@ function Fixture() {
     snapshot: () => ({ entries, comments, reactions, totalMeters, leaderboardStats, metricUsers, users, showUserProfileModal, isLoading }),
   };
   return <AppContext.Provider value={value}>
-    <aside aria-label="Preview information" style={{ padding: '8px 16px', textAlign: 'center', fontSize: 13, color: 'var(--text-secondary)' }}>Local preview · Sample data · Changes reset on refresh</aside>
+    <aside aria-label="Preview information" style={{ display: 'flex', justifyContent: 'center', gap: 12, padding: '8px 12px', fontSize: 13, color: 'var(--text-secondary)' }}>
+      Made-up crew, nothing is saved
+      <button type="button" style={{ padding: 0, border: 0, background: 'none', color: 'var(--text-primary)', font: 'inherit', textDecoration: 'underline', cursor: 'pointer' }}
+        onClick={() => switchTo(!isGuest)}>{isGuest ? 'Member view' : 'Visitor view'}</button>
+    </aside>
     <div className="app">
       <Header />
       <main className="main-content" id="crew-main" tabIndex={-1}>
         {activeTab === 'home' ? isGuest ? <FrontPage /> : <HomeTab /> : activeTab === 'more' ? <StatsTab /> : activeTab === 'feed' ? <ActivityFeed /> : <Leaderboard />}
       </main>
       <AppNavigation /><EntryForm /><ConfirmEntryModal /><AchievementModal /><ChangelogModal /><UserProfileModal /><CrewMap />{others.windows}
-      <output id="qa-action" aria-live="polite" style={{ display: notice && !showLogModal && !showConfirmModal && !showCrewMap && !showAchievementModal && !showUserProfileModal ? 'block' : 'none', pointerEvents: 'none', position: 'fixed', bottom: 110, left: 16, maxWidth: 300, zIndex: 70, padding: '10px 14px', borderRadius: 10, border: '1px solid var(--border-color)', background: 'var(--bg-card)', color: 'var(--text-primary)', fontSize: 13 }}> {notice ? `Preview action: ${notice}` : ''}</output>
+      <output id="qa-action" aria-live="polite" style={{ display: notice && (isBig || !(showLogModal || showConfirmModal || showCrewMap || showAchievementModal || showUserProfileModal)) ? 'block' : 'none', pointerEvents: 'none', position: 'fixed', bottom: 110, left: 16, maxWidth: 300, zIndex: isBig ? 300 : 70, padding: '10px 14px', borderRadius: 10, border: '1px solid var(--border-color)', background: 'var(--bg-card-hover)', color: 'var(--text-primary)', fontSize: 13 }}>{notice}</output>
     </div>
   </AppContext.Provider>;
 }

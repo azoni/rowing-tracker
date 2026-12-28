@@ -43,6 +43,8 @@ const parts = {
 
   async keyboard({ page, open, focused, dialog }) {
     await open('');
+    // The preview's own bar comes first. Behind it the app starts, with the skip link.
+    await page.getByRole('button', { name: 'Visitor view' }).focus();
     await page.keyboard.press('Tab'); await page.keyboard.press('Enter');
     assert.equal(await page.evaluate(() => document.activeElement.id), 'crew-main');
     const bell = page.getByRole('button', { name: 'Notifications', exact: true });
@@ -239,6 +241,8 @@ const parts = {
     await tab('Activity');
     assert.equal(await page.getByRole('button', { name: /Add a reaction|Kudos/ }).count(), 0);
     await tab('Badges'); await page.getByRole('button', { name: 'Sign in to track your rows' }).waitFor();
+    await page.getByRole('button', { name: 'Member view' }).click();
+    await page.getByRole('heading', { name: 'Latest from the crew' }).waitFor();
     await open('?loading=1&tab=feed');
     await page.getByText('Fetching the latest from the crew…', { exact: true }).waitFor();
     await qa('setIsLoading', false);
@@ -254,7 +258,7 @@ const parts = {
       await open(`?open=${name}&admin=1&stay=1`);
       if (title) await dialog(title).waitFor();
       const wide = await page.evaluate(() => [...document.querySelectorAll('[role="dialog"], [role="dialog"] *, .rc-saved, .rc-install')]
-        .filter(node => { const { left, right, width } = node.getBoundingClientRect(); return width > 0 && !node.closest('svg, .rc-sr') && (left < -1 || right > innerWidth + 1); })
+        .filter(node => { const { left, right, width } = node.getBoundingClientRect(); return width > 0 && !node.closest('svg, .rc-sr') && (left < -1 || right > window.innerWidth + 1); })
         .map(node => `${node.tagName} ${node.className}`).slice(0, 4));
       assert.deepEqual(wide, [], `${name} runs off a 320px screen`);
       if (!title || name === 'setup') continue;
@@ -273,7 +277,7 @@ const parts = {
     await page.evaluate(() => { document.documentElement.style.zoom = '2'; });
     for (const name of TABS) {
       await tab(name); await settle();
-      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name} runs over at 200% zoom`);
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${name} runs over at 200% zoom`);
     }
   },
 };
@@ -298,7 +302,7 @@ async function run(browser, name, blocked) {
     open: async query => { await page.goto(`http://127.0.0.1:3117/${query}`, { waitUntil: 'networkidle' }); await settle(); },
     tab: async label => {
       await page.getByRole('navigation', { name: 'Main navigation' }).getByRole('button', { name: label, exact: true }).click(); await settle();
-      assert.equal(await page.evaluate(() => scrollY), 0, `${label} starts at the top`);
+      assert.equal(await page.evaluate(() => window.scrollY), 0, `${label} starts at the top`);
     },
     qa: (action, ...values) => page.evaluate(([key, args]) => window.__rowcrewQA[key](...args), [action, values]),
     dialog: title => page.getByRole('dialog', { name: title, ...(typeof title === 'string' ? { exact: true } : {}) }),

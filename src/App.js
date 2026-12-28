@@ -953,7 +953,7 @@ function App() {
       await setDoc(userRef, {
         name: displayName.trim(),
         username: username,
-        email: currentUser.email,
+        // No e-mail address here: anyone can read these records. Firebase sign-in keeps it.
         photoURL: currentUser.photoURL,
         totalMeters: 0,
         uploadCount: 0,
